@@ -43,32 +43,125 @@ function ensure(){
  const fileHash=hash(new Uint8Array(data.workbookBytes));
  // Preserve browser work against the preceding, identical source workbook.
  const key='rdmo-manual-clauses-v1:'+((fileHash==='155765-ef26b43d-2301171d'||fileHash==='586864-850ec393-61e5bf8b')?'180426-bab46780-c70d2348':fileHash);
- const imported=Object.create(null),changes=Object.create(null),invalid=[];
+ const imported=Object.create(null),changes=Object.create(null),invalid=[],importedCompletion=Object.create(null),completionChanges=Object.create(null);
+ let lastExport='';
  const rawBook=XLSX.read(data.workbookBytes,{type:'array'});
  const wb=window.LanguageWorkbook.unpack(XLSX,rawBook);
  if(wb.Sheets.Clauses)for(const row of XLSX.utils.sheet_to_json(wb.Sheets.Clauses,{defval:''})){
   const r=decode(row);if(!r.clause_id||!valid(r,blockFor(r))||Object.hasOwn(imported,r.clause_id))invalid.push(r.clause_id);else imported[r.clause_id]=r;
  }
- try{for(const [k,v] of Object.entries(JSON.parse(localStorage.getItem(key)||'{}').changes||{})){
+ for(const row of XLSX.utils.sheet_to_json(wb.Sheets.Index,{range:1,defval:''})){
+  if(row.coding_completed_at_utc&&row.coding_completion_fingerprint)
+   importedCompletion[row.source_id]={at:String(row.coding_completed_at_utc),signature:String(row.coding_completion_fingerprint)};
+ }
+ try{const stored=JSON.parse(localStorage.getItem(key)||'{}');
+ lastExport=typeof stored.lastExport==='string'?stored.lastExport:'';
+ for(const [k,v] of Object.entries(stored.completionChanges||{}))if(data.docs.some(d=>d.id===k)&&(v===null||(typeof v?.at==='string'&&typeof v?.signature==='string')))completionChanges[k]=v;
+ for(const [k,v] of Object.entries(stored.changes||{})){
   if(v===null&&Object.hasOwn(imported,k))changes[k]=null;
   else if(v&&k===v.clause_id&&valid(v,blockFor(v)))changes[k]=decode(v);
  }}catch{}
- workspace={key,imported,changes,invalid};
+ workspace={key,imported,changes,invalid,importedCompletion,completionChanges,lastExport,storageFailed:false};
  if(invalid.length)notice=invalid.length+' imported annotation(s) no longer match source text. Export blocked to prevent loss.';
  return workspace;
 }
 function all(){
  const w=ensure();return w?(w.rows||(w.rows=Object.values({...w.imported,...w.changes}).filter(Boolean).filter(r=>valid(r,blockFor(r))))):[];
 }
+function store(w){
+ try{
+  localStorage.setItem(w.key,JSON.stringify({changes:w.changes,completionChanges:w.completionChanges,lastExport:w.lastExport}));
+  w.storageFailed=false;return true;
+ }catch{w.storageFailed=true;notice='Browser storage failed; export before leaving.';return false;}
+}
 function persist(r,id=r?.clause_id){
- const w=ensure();if(!w||!id)return;
+ const w=ensure();if(!w||!id)return false;
+ const source=r?.source_id||(w.changes[id]||w.imported[id])?.source_id;
+ if(source&&(w.completionChanges[source]||w.importedCompletion[source]))w.completionChanges[source]=null;
  if(r===null&&!Object.hasOwn(w.imported,id))delete w.changes[id];else w.changes[id]=r;w.rows=null;
- try{localStorage.setItem(w.key,JSON.stringify({changes:w.changes}));return true;}catch{notice='Browser storage failed; export before leaving.';return false;}
+ const saved=store(w);updateWorkflowStatus();return saved;
 }
 const excluded=r=>r.boundary_review_status==='rejected';
 const suggested=r=>r.coding_review_status==='suggested';
 const coded=r=>!excluded(r)&&r.coding_review_status==='coded'&&['human_original','human_accepted','human_edited'].includes(r.coding_provenance);
-const records=()=>{const src=readingRecords(state.region,state.year).sources[0]?.id;return all().filter(r=>r.source_id===src&&!excluded(r)).sort((a,b)=>(blockFor(a)?.source_order||0)-(blockFor(b)?.source_order||0)||a.start_offset-b.start_offset);};
+const activeSource=()=>readingRecords(state.region,state.year).sources[0]?.id;
+const records=()=>all().filter(r=>r.source_id===activeSource()&&!excluded(r)).sort((a,b)=>(blockFor(a)?.source_order||0)-(blockFor(b)?.source_order||0)||a.start_offset-b.start_offset);
+const own=(o,k)=>Object.hasOwn(o,k);
+function sourceFingerprint(id,rs){
+ // Bind confirmation to source text, ordering and the actual reviewed records.
+ const doc=data.docs.find(d=>d.id===id);
+ const blocks=data.clauses.filter(b=>b.source===id).map(b=>{
+  const local=state.visitor.overrides[b.id];
+  const v=local?.fingerprint==='workbook:'+(doc?.source_text_sha256||'legacy')+':'+b.id?local.values:{};
+  return [b.id,String(v?.source_order??b.source_order??''),String(v?.paragraph_id??b.block_id??''),String(own(v||{},'corrected_text')?(v.corrected_text||b.original_text):b.text)];
+ });
+ const annotations=rs.slice().sort((a,b)=>a.clause_id.localeCompare(b.clause_id)).map(r=>headers.map(k=>r[k]??''));
+ return hash(JSON.stringify([blocks,annotations]));
+}
+function pageProgress(id){
+ const w=ensure(),rs=all().filter(r=>r.source_id===id),done=rs.filter(coded).length,rejected=rs.filter(excluded).length,pending=rs.length-done-rejected;
+ const mark=own(w.completionChanges,id)?w.completionChanges[id]:w.importedCompletion[id];
+ const complete=!!mark&&rs.length>0&&pending===0&&!w.invalid.length&&mark.signature===sourceFingerprint(id,rs);
+ return {id,done,rejected,pending,total:rs.length,complete,mark:complete?mark:null,status:complete?'complete':rs.some(r=>!suggested(r)||excluded(r))?'progress':'pending',canComplete:rs.length>0&&pending===0&&!w.invalid.length};
+}
+const pageLabels={complete:'Complete — researcher confirmed',progress:'In progress',pending:'Pending coding'};
+function localDelta(){
+ const w=ensure();if(!w)return {changed:false,signature:''};
+ const edits=Object.entries(w.changes).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(w.imported[k]??null)).sort(([a],[b])=>a.localeCompare(b));
+ const completion=Object.entries(w.completionChanges).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(w.importedCompletion[k]??null)).sort(([a],[b])=>a.localeCompare(b));
+ const source=workbookRows().flatMap(r=>{
+  const local=state.visitor.overrides[r.row_id];
+  if(local?.fingerprint!==r.fingerprint)return [];
+  const values=Object.entries(local.values||{}).filter(([k,v])=>String(r[k]??'')!==String(v??'')).sort(([a],[b])=>a.localeCompare(b));
+  return values.length?[[r.row_id,values]]:[];
+ }).sort(([a],[b])=>a.localeCompare(b));
+ const changed=!!(edits.length||completion.length||source.length);
+ return {changed,signature:hash(JSON.stringify([edits,completion,source]))};
+}
+function updateWorkflowStatus(){
+ if(state.route!=='language'||!state.language)return;
+ const w=ensure(),delta=localDelta(),menu=document.querySelector('.reading-workbook-details');
+ if(menu){
+  const summary=menu.querySelector('summary'),origin=data.origin==='imported'?'Imported':'GitHub';
+  const mode=w.storageFailed?'storage-error':delta.changed?(w.lastExport===delta.signature?'exported':'dirty'):'baseline';
+  const title={baseline:origin,dirty:'Local changes',exported:'Export started', 'storage-error':'Storage failed'}[mode];
+  summary.dataset.workbookState=mode;
+  summary.textContent='Workbook · '+title;
+  summary.setAttribute('aria-label','Language workbook settings: '+title);
+  let detail=menu.querySelector('.workbook-change-status');
+  if(!detail){detail=document.createElement('p');detail.className='workbook-change-status';detail.setAttribute('role','status');menu.querySelector('strong')?.after(detail);}
+  detail.dataset.workbookState=mode;
+  detail.textContent=mode==='dirty'?'Browser-local changes not yet exported. Download the complete XLSX to retain them.':mode==='exported'?'Export initiated for current edits. Check the downloaded file; changes remain local, not published.':mode==='storage-error'?'Browser storage failed. Export immediately before leaving or refreshing.':'Using the '+(origin==='Imported'?'imported':'GitHub')+' workbook. No outstanding local edits detected.';
+ }
+ for(const button of document.querySelectorAll('.reading-date-strip [data-year]')){
+  if(!enabled){delete button.dataset.pageStatus;button.removeAttribute('title');button.removeAttribute('aria-label');continue;}
+  const doc=data.docs.find(d=>d.region===state.region&&d.year===Number(button.dataset.year));if(!doc)continue;
+  const progress=pageProgress(doc.id);
+  const description=button.dataset.year+' — '+pageLabels[progress.status]+'; '+progress.done+' coded, '+progress.rejected+' excluded, '+progress.pending+' awaiting review';
+  button.dataset.pageStatus=progress.status;button.title=description;button.setAttribute('aria-label',description);
+ }
+ const strip=document.querySelector('.reading-date-strip');
+ let legend=strip?.querySelector('.coding-progress-legend');
+ if(enabled&&strip&&!legend){legend=document.createElement('div');legend.className='coding-progress-legend';legend.innerHTML='<span data-page-status="complete">Complete</span><span data-page-status="progress">In progress</span><span data-page-status="pending">Pending</span>';strip.append(legend);}
+ else if(!enabled)legend?.remove();
+}
+function setPageCompletion(){
+ const id=activeSource();if(!id||!enabled)return;
+ const w=ensure(),progress=pageProgress(id);
+ if(progress.complete){w.completionChanges[id]=null;notice='Page reopened for coding.';}
+ else {
+  if(!progress.canComplete){status('Review or exclude every remaining proposed boundary before confirming completion.');return;}
+  if(!confirm('Confirm you have reviewed the complete source document, including text outside the proposed clauses, and resolved all eligible clauses?'))return;
+  w.completionChanges[id]={at:new Date().toISOString(),signature:sourceFingerprint(id,all().filter(r=>r.source_id===id))};
+  notice='Page completion confirmed locally. Export the workbook to retain it.';
+ }
+ store(w);refresh(true);
+}
+function exportStarted(){
+ const w=ensure();if(!w)return;
+ w.lastExport=localDelta().signature;
+ store(w);updateWorkflowStatus();
+}
 const current=()=>records().find(r=>r.clause_id===selected&&(enabled||coded(r)));
 function rangeFor(b,a,z){
  const t=txt(b);while(a<z&&/\s/.test(t[a]))a++;while(z>a&&/\s/.test(t[z-1]))z--;
@@ -188,7 +281,8 @@ function participantEditor(r){
  return '<div class="manual-field manual-wide manual-participant-field"><label for="manual-role">Participants</label>'+tip('Coding fields','participants','manual-role')+'<div class="manual-participant-controls"><select id="manual-role" aria-label="Participant role">'+options('Participant roles','',x=>roles.includes(x),'Choose role…')+'</select><select id="manual-presence" aria-label="Participant presence"><option value="explicit">Explicit (select words)</option><option value="implicit">Implicit</option><option value="omitted">Omitted</option></select><button type="button" data-manual-action="participant" aria-label="Add participant">Add</button></div><input id="manual-implicit" hidden placeholder="Implicit participant" aria-label="Implicit participant"><div id="manual-actor-wrap" hidden><label for="manual-actor-group">Actor group</label>'+tip('Beneficiaries and social groups','rdmo','manual-actor-group')+'<select id="manual-actor-group">'+options('Beneficiaries and social groups','',x=>x!=='not_expressed')+'</select></div><div class="manual-participants">'+r.participants.map((p,i)=>'<div><span><b>'+esc(label('Participant roles',p.role))+'</b> '+esc(p.words||p.presence)+(p.group?' · '+esc(label('Beneficiaries and social groups',p.group)):'')+'</span><button type="button" data-manual-remove-participant="'+i+'" aria-label="Remove participant">×</button></div>').join('')+'</div>'+helpArea()+'</div>';
 }
 function editor(r){
- return '<div class="manual-editor manual-coding-form"><div class="manual-evidence"><div class="manual-editor-top"><label for="manual-evidence">Selected clause</label><div class="manual-editor-nav"><button type="button" data-manual-action="adjust">Adjust boundary</button><button type="button" data-manual-action="overview">All clauses</button><button type="button" class="manual-primary" data-manual-action="save">Save clause</button></div></div><textarea readonly id="manual-evidence" aria-label="Selected clause. Highlight words to assign the process or participants." rows="'+Math.min(3,Math.max(2,Math.ceil(r.clause_text.length/95)))+'">'+esc(r.clause_text)+'</textarea><p class="manual-status" role="status">'+esc(notice||'')+'</p></div><div class="manual-coding-fields">'+category('process_type',r)+category('voice',r)+'<div class="manual-field manual-wide"><label for="manual-process">Process</label>'+tip('Coding fields','process')+'<div class="manual-span-row"><input readonly id="manual-process" value="'+esc(r.process)+'" placeholder="Select process words in clause"><button type="button" data-manual-action="process">Use selected words</button></div>'+helpArea()+'</div>'+participantEditor(r)+multi('institutional_priority',r)+multi('represented_beneficiary',r)+'</div><div class="manual-coding-footer"><details class="manual-note"'+(r.coding_review_note?' open':'')+'><summary>Note (optional)</summary><label class="manual-note-label" for="manual-note">Coding note</label><textarea id="manual-note" rows="2" data-manual-field="coding_review_note">'+esc(r.coding_review_note)+'</textarea></details><div class="manual-actions"><button type="button" data-manual-action="delete">'+(suggested(r)?'Exclude suggestion':'Delete clause')+'</button></div></div></div>';
+ const previous=records().findIndex(x=>x.clause_id===r.clause_id)>0;
+ return '<div class="manual-editor manual-coding-form"><div class="manual-evidence"><div class="manual-editor-top"><label for="manual-evidence" class="coding-evidence-label">Selected clause</label><div class="manual-editor-nav"><button type="button" data-manual-action="previous" aria-label="Previous clause" title="Previous clause" '+(previous?'':'disabled')+'>←</button><button type="button" data-manual-action="adjust">Adjust boundary</button><button type="button" data-manual-action="overview">All clauses</button><button type="button" data-manual-action="save">Save</button><button type="button" class="manual-primary" data-manual-action="save-next">Save &amp; next</button></div></div><textarea readonly id="manual-evidence" aria-label="Selected clause. Highlight words to assign the process or participants." rows="'+Math.min(3,Math.max(2,Math.ceil(r.clause_text.length/95)))+'">'+esc(r.clause_text)+'</textarea><p class="manual-status" role="status">'+esc(notice||'')+'</p></div><div class="manual-coding-fields">'+category('process_type',r)+category('voice',r)+'<div class="manual-field manual-wide"><label for="manual-process">Process</label>'+tip('Coding fields','process')+'<div class="manual-span-row"><input readonly id="manual-process" value="'+esc(r.process)+'" placeholder="Select process words in clause"><button type="button" data-manual-action="process">Use selected words</button></div>'+helpArea()+'</div>'+participantEditor(r)+multi('institutional_priority',r)+multi('represented_beneficiary',r)+'</div><div class="manual-coding-footer"><details class="manual-note"'+(r.coding_review_note?' open':'')+'><summary>Note (optional)</summary><label class="manual-note-label" for="manual-note">Coding note</label><textarea id="manual-note" rows="2" data-manual-field="coding_review_note">'+esc(r.coding_review_note)+'</textarea></details><div class="manual-actions"><button type="button" data-manual-action="delete">'+(suggested(r)?'Exclude suggestion':'Delete clause')+'</button></div></div></div>';
 }
 function readout(r){
  const p=r.participants;
@@ -209,8 +303,9 @@ function counts(rs,k){
 function overview(){
  const rs=records(),done=rs.filter(coded);
  if(enabled){
-  const out='<p>Click a suggested clause in the About page or the list below to start coding. Adjust its boundary if needed, or select your own text.</p><button type="button" class="manual-primary" data-manual-action="use" '+(candidate?'':'disabled')+'>Select text to code</button><p class="manual-status" role="status">'+esc(notice)+'</p>'+
-   '<p class="manual-count">'+done.length+' coded clause'+(done.length===1?'':'s')+' · '+rs.filter(suggested).length+' suggested · '+rs.filter(r=>!coded(r)&&!suggested(r)).length+' drafts</p>';
+  const page=pageProgress(activeSource());
+  const summary='<div class="page-coding-progress"><div><b data-page-status="'+page.status+'">'+esc(pageLabels[page.status])+'</b><span>'+page.done+' coded · '+page.rejected+' excluded · '+page.pending+' to review</span></div><div class="page-coding-track" role="progressbar" aria-label="Candidate boundaries reviewed" aria-valuemin="0" aria-valuemax="'+Math.max(1,page.total)+'" aria-valuenow="'+(page.done+page.rejected)+'"><i style="width:'+(page.total?100*(page.done+page.rejected)/page.total:0)+'%"></i></div><button type="button" data-manual-action="page-completion" '+(!page.complete&&!page.canComplete?'disabled':'')+'>'+ (page.complete?'Reopen page':'Confirm page complete')+'</button>'+(!page.complete&&!page.canComplete?'<small>Resolve every proposed boundary before confirming.</small>':'')+'</div>';
+  const out=summary+'<p class="coding-overview-instructions">Select a clause below, or select text in the source to code it.</p><button type="button" class="manual-primary" data-manual-action="use" '+(candidate?'':'disabled')+'>Select text to code</button><p class="manual-status" role="status">'+esc(notice)+'</p>';
   return out+(rs.length?'<h3>Clauses to review</h3><div class="manual-clause-list">'+rs.map(r=>'<button type="button" data-manual-open="'+esc(r.clause_id)+'"><span>'+esc(r.clause_text)+'</span><small>'+esc(coded(r)?label('Process types',r.process_type):suggested(r)?'Suggested · uncoded':'Draft')+'</small></button>').join('')+'</div>':'');
  }
  if(!done.length)return '<p class="lm-empty">Not coded yet. Clause analysis will appear after researcher coding.</p>';
@@ -229,7 +324,7 @@ function refresh(left=false){
  const y=body.scrollTop;body.innerHTML=annotations();body.scrollTop=y;
  const h=panel.querySelector('header>span');if(h){h.classList.toggle('analysis-detail-nav',!enabled&&!!current());if(!enabled&&current())h.innerHTML='<button type="button" class="analysis-back" data-manual-action="overview" aria-label="Return to clause analysis overview">Overview</button>';else h.textContent=enabled?'Coding mode':'Overview';}
  if(left){const l=document.querySelector('.reading-language .reading-about .reading-scroll');if(l){const top=l.scrollTop;const rec=readingRecords(state.region,state.year);l.innerHTML=readingHighlightRows(rec.clauses,null,false);l.scrollTop=top;}}
- lensToolbar();updateButtons();
+ lensToolbar();updateButtons();updateWorkflowStatus();
 }
 function showOverview(){
  selected=null;candidate=null;notice='';refresh(true);
@@ -247,7 +342,7 @@ function evidence(id='manual-evidence'){
  while(a<z&&/\s/.test(t[a]))a++;while(z>a&&/\s/.test(t[z-1]))z--;
  return a<z?{start:a,end:z,words:t.slice(a,z)}:null;
 }
-function save(r){
+function save(r,advance=false){
  const missing=[];
  if(!entry('Process types',r.process_type))missing.push('process type');
  if(!r.process||r.process!==r.clause_text.slice(r.process_start,r.process_end))missing.push('process words');
@@ -259,8 +354,26 @@ function save(r){
  const prior=workspace.imported[r.clause_id],machine=prior?.coding_provenance==='machine_proposed';
  const changed=machine&&fields.some(k=>JSON.stringify(prior[k])!==JSON.stringify(r[k]));
  const provenance=machine?(changed?'human_edited':'human_accepted'):(r.coding_provenance||'human_original');
- if(persist({...r,coding_review_status:'coded',coding_provenance:provenance,boundary_review_status:r.boundary_review_status==='adjusted'?'adjusted':'confirmed'}))notice='Clause saved locally. Export XLSX to retain your work.';
+ const saved=persist({...r,coding_review_status:'coded',coding_provenance:provenance,boundary_review_status:r.boundary_review_status==='adjusted'?'adjusted':'confirmed'});
+ if(saved){
+  notice='Clause saved locally. Export XLSX to retain your work.';
+  if(advance){
+   const rs=records(),i=rs.findIndex(x=>x.clause_id===r.clause_id);
+   const next=[...rs.slice(i+1),...rs.slice(0,i)].find(x=>!coded(x));
+   selected=next?.clause_id||null;candidate=null;
+   if(!next)notice='Clause saved locally. All proposed boundaries reviewed; confirm the page after checking the full source.';
+  }
+ }
  refresh(true);
+ if(saved&&advance){
+  const panel=document.querySelector('.reading-about .reading-scroll');
+  const mark=[...document.querySelectorAll('.reading-about [data-manual-clause]')].find(n=>n.dataset.manualClause===selected);
+  if(panel&&mark&&!matchMedia('(max-width:820px)').matches){
+   const a=mark.getBoundingClientRect(),b=panel.getBoundingClientRect();
+   if(a.top<b.top||a.bottom>b.bottom)panel.scrollTop+=a.top-b.top-20;
+  }
+  focusEditor();
+ }
 }
 function chooseBlock(b,adjust=null){
  const body=document.querySelector('.reading-language .reading-annotations .reading-scroll');if(!enabled||!body)return;
@@ -282,6 +395,8 @@ function writeToWorkbook(wb){
  sheet['!cols']=headers.map(h=>({wch:h==='clause_text'?75:h==='participants'?65:h==='coding_review_note'?48:24}));
  sheet['!autofilter']={ref:sheet['!ref']};
  if(wb.Sheets.Clauses)wb.Sheets.Clauses=sheet;else XLSX.utils.book_append_sheet(wb,sheet,'Clauses');
+ const completed=new Map(data.docs.map(d=>pageProgress(d.id)).filter(p=>p.complete).map(p=>[p.id,p.mark]));
+ window.LanguageWorkbook.writeCompletion(XLSX,wb,completed);
 }
 function tables(){
  const years=regionYears(),rs=all().filter(r=>blockFor(r)?.region===state.region&&coded(r));
@@ -360,8 +475,10 @@ document.addEventListener('click',event=>{
  if(action==='use'){makeClause();return;}
  if(action==='overview'){showOverview();return;}
  if(action==='cancel-boundary'){refresh();focusEditor();return;}
+ if(action==='page-completion'){setPageCompletion();return;}
  if(!r)return;
- if(action==='save'){save(r);return;}
+ if(action==='save'||action==='save-next'){save(r,action==='save-next');return;}
+ if(action==='previous'&&enabled){const rs=records(),i=rs.findIndex(x=>x.clause_id===r.clause_id);if(i>0){selected=rs[i-1].clause_id;notice='';refresh(true);focusEditor();}return;}
  if(action==='adjust'){chooseBlock(blockFor(r),r);return;}
  if(action==='delete'){
   if(confirm(suggested(r)?'Exclude this suggested boundary? Source text remains unchanged.':'Remove this clause annotation? The source text will not change.')){
@@ -431,6 +548,7 @@ render=async function manualRender(){
   refresh(false);
   const table=document.querySelector('.lm-table-view .lm-surface-body');if(table){table.classList.add('comparison-body');table.innerHTML=tables();}
  }
+ updateWorkflowStatus();
 };
-window.ClauseCoding={parseBook,blockMarkup,writeToWorkbook,reportError:status};
+window.ClauseCoding={parseBook,blockMarkup,writeToWorkbook,reportError:status,exportStarted,updateWorkflowStatus};
 })();

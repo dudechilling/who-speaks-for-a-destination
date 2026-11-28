@@ -3,6 +3,7 @@
 (function(root){
  'use strict';
  const indexFields=['source_id','worksheet','region','page_title','genre','source_url','original_url','capture_timestamp','publication_date','source_verification_status','source_text_status','source_text_sha256','matching_capture_ids','included_sections','excluded_sections','rights_and_provenance_note','archival_reference'];
+ const completionFields=['coding_completed_at_utc','coding_completion_fingerprint'];
  const blockFields=['block_id','source_id','source_order','block_kind','heading_level','heading_text','paragraph_id','list_level','list_marker','original_text','corrected_text','source_review_status','source_review_note','process_type','process','participants','voice','institutional_priority','represented_beneficiary','coding_provenance','coding_review_status','coding_review_note'];
  const clauseFields=['clause_id','source_id','block_id','start_offset','end_offset','clause_text','block_fingerprint','process_type','process','participants','voice','institutional_priority','represented_beneficiary','process_start','process_end','coding_provenance','coding_review_status','coding_review_note','boundary_provenance','boundary_review_status'];
  const columns=['record_type','source_order','text','source_url','process_type','process','participant_summary','voice','institutional_priority','represented_beneficiary','coding_provenance','coding_review_status','boundary_provenance','boundary_review_status','coding_review_note','corrected_text','source_review_status','source_review_note','source_id','block_id','clause_id','start_offset','end_offset','block_fingerprint','process_start','process_end','participants','block_kind','heading_level','heading_text','paragraph_id','list_level','list_marker','clause_order'];
@@ -11,6 +12,20 @@
  const assert=(ok,msg)=>{if(!ok)throw Error(msg);};
  const makeSheet=(X,headers,records)=>X.utils.aoa_to_sheet([headers,...records.map(r=>headers.map(h=>r[h]??''))]);
  const isModern=(X,w)=>!!w.Sheets.Index&&sheetRows(X,w.Sheets.Index)[1]?.includes('legacy_worksheet');
+ function indexCompletionFields(X,w){
+  return completionFields.filter(k=>sheetRows(X,w.Sheets.Index)[1]?.includes(k));
+ }
+ function writeCompletion(X,w,completed){
+  const original=sheetRows(X,w.Sheets.Index),header=original[1];
+  if(!completed.size&&!indexCompletionFields(X,w).length)return;
+  for(const k of completionFields)if(!header.includes(k))header.push(k);
+  for(const row of original.slice(2)){
+   const record=completed.get(row[header.indexOf('source_id')]);
+   row[header.indexOf(completionFields[0])]=record?.at||'';
+   row[header.indexOf(completionFields[1])]=record?.signature||'';
+  }
+  w.Sheets.Index=X.utils.aoa_to_sheet(original);
+ }
  const human=s=>String(s||'').replace(/_/g,' ').replace(/^./,x=>x.toUpperCase());
  function participantSummary(v){
   if(!v)return '';
@@ -55,10 +70,13 @@
    sheet['!autofilter']={ref:sheet['!ref']};
    records.forEach((r,i)=>{if(/^https?:\/\//.test(r.source_url)){const cell=sheet[X.utils.encode_cell({r:i+1,c:3})];if(cell)cell.l={Target:r.source_url,Tooltip:'Open source capture'};}});
    const coded=matches.filter(c=>c.coding_review_status==='coded'&&['human_original','human_accepted','human_edited'].includes(c.coding_provenance)&&c.boundary_review_status!=='rejected').length;
-   plans.push({source:{...source,worksheet:name,legacy_worksheet:old,coded_clauses:coded,candidate_clauses:matches.length,coding_status:coded?'Coding present — verify coverage':'Not coded'},sheet});
+   const reviewed=matches.filter(c=>c.boundary_review_status==='rejected').length+coded;
+   const confirmed=source.coding_completed_at_utc&&source.coding_completion_fingerprint&&matches.length>0&&reviewed===matches.length;
+   const status=confirmed?'Researcher confirmed complete':reviewed||matches.some(c=>c.coding_review_status!=='suggested')?'In progress':'Not coded';
+   plans.push({source:{...source,worksheet:name,legacy_worksheet:old,coded_clauses:coded,candidate_clauses:matches.length,coding_status:status},sheet});
   }
   assert(codes.every(c=>blockIds.has(c.block_id)&&idx.some(s=>s.source_id===c.source_id)),'Clause refers to unknown source or block.');
-  const ih=[...indexFields,'coded_clauses','candidate_clauses','coding_status','legacy_worksheet'];
+  const ih=[...indexFields,'coded_clauses','candidate_clauses','coding_status',...indexCompletionFields(X,w),'legacy_worksheet'];
   const index=X.utils.aoa_to_sheet([['RDMO About-page corpus — source text and clause annotations'],ih,...plans.map(({source:s})=>ih.map(k=>s[k]??''))]);
   index['!cols']=ih.map((k,i)=>({wch:k==='worksheet'?31:k==='region'?28:k==='source_url'||k==='original_url'?24:k==='page_title'?43:k==='capture_timestamp'?25:k==='coding_status'?34:22,...(k==='legacy_worksheet'?{hidden:true}: {})}));
   index['!autofilter']={ref:'A2:'+X.utils.encode_cell({r:plans.length+1,c:ih.length-1})};
@@ -77,7 +95,8 @@
  function unpack(X,w){
   if(!isModern(X,w))return w;
   const idx=objectRows(X,w.Sheets.Index,1),out=X.utils.book_new(),clauses=[],seen=new Set(),blocks=new Map(),names=new Set();
-  const index=X.utils.aoa_to_sheet([['RDMO About-page corpus — source text and coding'],indexFields,...idx.map(s=>indexFields.map(k=>k==='worksheet'?s.legacy_worksheet:s[k]??''))]);
+  const ih=[...indexFields,...indexCompletionFields(X,w)];
+  const index=X.utils.aoa_to_sheet([['RDMO About-page corpus — source text and coding'],ih,...idx.map(s=>ih.map(k=>k==='worksheet'?s.legacy_worksheet:s[k]??''))]);
   X.utils.book_append_sheet(out,index,'Index');
   assert(w.Sheets['Source Inventory'],'Missing source inventory');
   X.utils.book_append_sheet(out,w.Sheets['Source Inventory'],'Source Inventory');
@@ -106,5 +125,5 @@
   X.utils.book_append_sheet(out,makeSheet(X,clauseFields,clauses),'Clauses');
   return out;
  }
- root.LanguageWorkbook={pack,unpack,isModern,columns};
+ root.LanguageWorkbook={pack,unpack,isModern,columns,writeCompletion};
 })(typeof window==='object'?window:globalThis);

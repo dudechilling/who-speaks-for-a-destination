@@ -199,12 +199,14 @@
  }
  async function exportCanonical(){
    try{
+     const codebook=await getText('content/home/codebook.md');
      const {wb,changed}=reviewedWorkbook();
-      window.ClauseCoding?.writeToWorkbook(wb);
-     const output=wb.Sheets.Index&&wb.Sheets['Source Inventory']?window.LanguageWorkbook.pack(XLSX,wb,await getText('content/home/codebook.md')):wb;
+     window.ClauseCoding?.writeToWorkbook(wb);
+     const output=wb.Sheets.Index&&wb.Sheets['Source Inventory']?window.LanguageWorkbook.pack(XLSX,wb,codebook):wb;
      const bytes=XLSX.write(output,{type:'array',bookType:'xlsx',cellStyles:true,compression:true});
      download('RDMO_about_coding_review.xlsx',bytes,
        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+     window.ClauseCoding?.exportStarted();
      state.adjudicatorNotice='Excel export started ('+changed+
        ' edited rows). Inspect it in Excel before replacing the GitHub workbook.';
    }catch(error){
@@ -353,6 +355,7 @@
    if(!field||state.owner)return;
    const row=currentRow();if(!row)return;
    putVisitor(row,{[field]:event.target.value});
+   window.ClauseCoding?.updateWorkflowStatus();
    state.adjudicatorNotice='Source correction saved locally. Export the complete workbook to retain it.';
  },true);
  document.addEventListener('click',event=>{
