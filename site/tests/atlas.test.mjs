@@ -21,7 +21,7 @@ test('browser adjudication uses a single canonical XLSX and no private API',()=>
  assert.doesNotMatch(browser,/\/api\//);
  assert.match(app,/localStorage\.getItem\('rdmo-visitor-v1'\)/);
 });
-test('Codebook v0.6 coding fields and browser review controls exist',()=>{
+test('Codebook v0.7 coding fields and browser review controls exist',()=>{
  const workflow=fs.readFileSync(new URL('../canonical-workflow.js',import.meta.url),'utf8');
  assert.match(app,/process_type:\['material','mental','relational','verbal'/);
  assert.match(app,/represented_beneficiary/);

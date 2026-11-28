@@ -5,7 +5,7 @@ const fields=['process_type','process','participants','voice','institutional_pri
 const headers=['clause_id','source_id','block_id','start_offset','end_offset','clause_text','block_fingerprint',...fields,'process_start','process_end','coding_provenance','coding_review_status','coding_review_note','boundary_provenance','boundary_review_status'];
 const sections={process_type:'Process types',voice:'Voice',institutional_priority:'Institutional priorities',represented_beneficiary:'Beneficiaries and social groups'};
 let catalog={},data=null,workspace=null,selected=null,candidate=null,enabled=false,notice='';
-let lens='process_type',lensFilter='';
+let lens='process_type',lensFilter='',reviewAll=false;
 function parseBook(src){
  const out={};let section='';
  for(const line of src.split(/\r?\n/)){
@@ -39,7 +39,7 @@ function valid(r,b){
 function ensure(){
  if(!state.language)return null;
  if(data===state.language)return workspace;
- data=state.language;selected=null;candidate=null;notice='';lens='process_type';lensFilter='';
+ data=state.language;selected=null;candidate=null;notice='';lens='process_type';lensFilter='';reviewAll=false;
  const fileHash=hash(new Uint8Array(data.workbookBytes));
  // Preserve browser work against the preceding, identical source workbook.
  const key='rdmo-manual-clauses-v1:'+((fileHash==='155765-ef26b43d-2301171d'||fileHash==='586864-850ec393-61e5bf8b')?'180426-bab46780-c70d2348':fileHash);
@@ -96,7 +96,7 @@ function sourceFingerprint(id,rs){
   return [b.id,String(v?.source_order??b.source_order??''),String(v?.paragraph_id??b.block_id??''),String(own(v||{},'corrected_text')?(v.corrected_text||b.original_text):b.text)];
  });
  const annotations=rs.slice().sort((a,b)=>a.clause_id.localeCompare(b.clause_id)).map(r=>headers.map(k=>r[k]??''));
- return hash(JSON.stringify([blocks,annotations]));
+ return hash(JSON.stringify(['codebook-v0.7',blocks,annotations]));
 }
 function pageProgress(id){
  const w=ensure(),rs=all().filter(r=>r.source_id===id),done=rs.filter(coded).length,rejected=rs.filter(excluded).length,pending=rs.length-done-rejected;
@@ -228,13 +228,13 @@ function blockMarkup(b,visible){
   const matching=lensFilter?cover.filter(r=>categories(r,lens).includes(lensFilter)):cover;
   const r=pick||matching.slice().sort((x,y)=>(x.end_offset-x.start_offset)-(y.end_offset-y.start_offset))[0]||cover.slice().sort((x,y)=>(x.end_offset-x.start_offset)-(y.end_offset-y.start_offset))[0];
   let keys=[];
-  if(r&&!enabled&&!selected&&coded(r)&&lens!=='original'){
+  if(r&&!enabled&&!selected&&coded(r)){
    const inProcess=lens!=='process_type'||(Number.isInteger(r.process_start)&&Number.isInteger(r.process_end)&&a>=r.start_offset+r.process_start&&z<=r.start_offset+r.process_end);
    if(inProcess)keys=categories(r,lens).filter(k=>!lensFilter||k===lensFilter);
   }
   const selectedReading=!!pick&&!enabled,marks=selectedReading?grammar.filter(x=>x.start<=a&&x.end>=z):[];
   const style=selectedReading?colourInk([...new Set(marks.map(m=>m.colour))]):ink(keys),words=esc(t.slice(a,z));
-  if(r&&(enabled||lens!=='original'||pick||selected)){
+  if(r){
    const description=selectedReading?marks.map(m=>m.title).join(' · '):keys.map(k=>label(dimensions.find(d=>d[0]===lens)?.[2],k)).join(', ');
    const selection=pick?(enabled?' manual-selected reading-highlight--'+esc(entry('Process types',r.process_type)?r.process_type:'other'):' manual-selected selected-grammar'+(marks.length?' grammar-mark':' grammar-context')):'';
    out+='<span role="button" tabindex="0" class="manual-annotation'+(suggested(r)?' manual-suggestion':'')+selection+(style&&!selectedReading?' lens-mark':'')+'" data-manual-clause="'+esc(r.clause_id)+'" aria-pressed="'+!!pick+'"'+(style?' style="'+esc(style)+'"':'')+(description?' title="'+esc(description)+'" aria-label="'+esc(t.slice(a,z)+' · '+description)+'"':'')+(marks.length?' data-grammar="'+esc(marks.map(m=>m.kind).join(' '))+'"':'')+'>'+words+'</span>';
@@ -249,7 +249,7 @@ function lensToolbar(){
  if(!bar){bar=document.createElement('div');bar.className='manual-lens-toolbar';header.after(bar);}
  const r=current(),dim=dimensions.find(d=>d[0]===lens),countsFor=dim?counts(records(),lens):{};
  const selectedLegend=r?Array.from(new Map(grammaticalSpans(r).map(x=>[x.title,x])).values()):[];
- bar.innerHTML='<div class="manual-lens-buttons" role="group" aria-label="Source annotation lens">'+[['process_type','Processes'],['institutional_priority','Priorities'],['represented_beneficiary','Beneficiaries'],['agency','Actors'],['original','Original']].map(([id,name])=>'<button type="button" data-manual-lens="'+id+'" aria-pressed="'+(lens===id)+'">'+name+'</button>').join('')+'</div>'+
+ bar.innerHTML='<div class="manual-lens-buttons" role="group" aria-label="Source annotation lens">'+[['process_type','Processes'],['institutional_priority','Priorities'],['represented_beneficiary','Beneficiaries'],['agency','Actors']].map(([id,name])=>'<button type="button" data-manual-lens="'+id+'" aria-pressed="'+(lens===id)+'">'+name+'</button>').join('')+'</div>'+
  (r?'<div class="manual-lens-legend selected-grammar-legend" aria-label="Selected clause structure">'+selectedLegend.map(x=>'<span><i aria-hidden="true" style="background:'+x.colour+'"></i>'+esc(x.title)+'</span>').join('')+'<button type="button" data-manual-action="overview">Clear selection</button></div>':dim?'<div class="manual-lens-legend" aria-label="Colour legend">'+Object.keys(countsFor).map(k=>'<button type="button" data-manual-filter="'+esc(k)+'" data-manual-dimension="'+lens+'" aria-pressed="'+(lensFilter===k)+'"><i style="background:'+hue(k)+'"></i>'+esc(label(dim[2],k))+'</button>').join('')+(lensFilter?'<button type="button" data-manual-clear>Clear filter</button>':'')+'</div>':'');
 }
 function updateButtons(){document.querySelectorAll('[data-manual-action="use"]').forEach(b=>{b.disabled=!candidate;b.textContent=candidate?'Code selected text':'Select text to code';});}
@@ -268,9 +268,27 @@ const helpArea=()=>'<p class="manual-tip" hidden role="status"></p>';
 function options(s,value,filter=()=>true,placeholder='Choose…'){
  return '<option value="">'+esc(placeholder)+'</option>'+Object.values(catalog[s]||{}).filter(e=>filter(e.id)).map(e=>'<option value="'+esc(e.id)+'"'+(e.id===value?' selected':'')+'>'+esc(e.label)+'</option>').join('');
 }
+const voiceNotApplicable=r=>['relational','existential'].includes(r.process_type);
+function codingIssues(r){
+ const issues=[];
+ if(voiceNotApplicable(r)&&r.voice!=='not_applicable')issues.push('Voice: choose Not applicable for relational or existential clauses.');
+ const permitted=[...(PARTICIPANT_ROLES[r.process_type]||[]),'other_role','unclear_role'];
+ for(const p of r.participants){
+  if(!permitted.includes(p.role))issues.push('Participants: revise roles to match the process type.');
+  if(p.presence==='explicit'&&(!Number.isInteger(p.start)||!Number.isInteger(p.end)||p.start<0||p.end>r.clause_text.length||p.start>=p.end||r.clause_text.slice(p.start,p.end)!==p.words))issues.push('Participants: reselect exact explicit words.');
+  if(p.presence==='implicit'&&!String(p.words||'').trim())issues.push('Participants: identify the recoverable implicit participant.');
+  if(p.role==='actor'&&p.presence!=='omitted'&&(!entry('Beneficiaries and social groups',p.group)||p.group==='not_expressed'))issues.push('Actor: choose the applicable social group or Non-social Actor.');
+ }
+ for(const [field,section] of [['institutional_priority','Institutional priorities'],['represented_beneficiary','Beneficiaries and social groups']]){
+  const v=r[field]||[];
+  if(v.some(x=>!entry(section,x)||x==='non_social')||(v.length>1&&v.some(x=>x==='not_expressed'||x==='unclear')))issues.push(label('Coding fields',field)+': use valid categories; Not expressed and Unclear are exclusive.');
+ }
+ return [...new Set(issues)];
+}
 function category(k,r){
  const id='manual-'+k.replaceAll('_','-');
- return '<div class="manual-field"><label for="'+id+'">'+esc(label('Coding fields',k))+'</label>'+tip('Coding fields',k,id)+'<select id="'+id+'" data-manual-field="'+k+'">'+options(sections[k],r[k])+'</select>'+helpArea()+'</div>';
+ const constrained=k==='voice'&&voiceNotApplicable(r);
+ return '<div class="manual-field"><label for="'+id+'">'+esc(label('Coding fields',k))+'</label>'+tip('Coding fields',k,id)+'<select id="'+id+'" data-manual-field="'+k+'"'+(constrained&&r.voice!=='not_applicable'?' aria-invalid="true"':'')+'>'+options(sections[k],r[k],x=>!constrained||x==='not_applicable'||x===r[k])+'</select>'+helpArea()+'</div>';
 }
 function multi(k,r){
  const id='manual-'+k.replaceAll('_','-'),s=sections[k],values=r[k]||[];
@@ -278,11 +296,13 @@ function multi(k,r){
 }
 function participantEditor(r){
  const roles=[...(PARTICIPANT_ROLES[r.process_type]||[]),'other_role','unclear_role'];
- return '<div class="manual-field manual-wide manual-participant-field"><label for="manual-role">Participants</label>'+tip('Coding fields','participants','manual-role')+'<div class="manual-participant-controls"><select id="manual-role" aria-label="Participant role">'+options('Participant roles','',x=>roles.includes(x),'Choose role…')+'</select><select id="manual-presence" aria-label="Participant presence"><option value="explicit">Explicit (select words)</option><option value="implicit">Implicit</option><option value="omitted">Omitted</option></select><button type="button" data-manual-action="participant" aria-label="Add participant">Add</button></div><input id="manual-implicit" hidden placeholder="Implicit participant" aria-label="Implicit participant"><div id="manual-actor-wrap" hidden><label for="manual-actor-group">Actor group</label>'+tip('Beneficiaries and social groups','rdmo','manual-actor-group')+'<select id="manual-actor-group">'+options('Beneficiaries and social groups','',x=>x!=='not_expressed')+'</select></div><div class="manual-participants">'+r.participants.map((p,i)=>'<div><span><b>'+esc(label('Participant roles',p.role))+'</b> '+esc(p.words||p.presence)+(p.group?' · '+esc(label('Beneficiaries and social groups',p.group)):'')+'</span><button type="button" data-manual-remove-participant="'+i+'" aria-label="Remove participant">×</button></div>').join('')+'</div>'+helpArea()+'</div>';
+ return '<div class="manual-field manual-wide manual-participant-field"><label for="manual-role">Participants</label>'+tip('Coding fields','participants','manual-role')+'<div class="manual-participant-controls"><select id="manual-role" aria-label="Participant role">'+options('Participant roles','',x=>roles.includes(x),'Choose role…')+'</select><select id="manual-presence" aria-label="Participant presence"><option value="explicit">Explicit (incl. pronouns)</option><option value="implicit">Implicit</option><option value="omitted">Omitted</option></select><button type="button" data-manual-action="participant" aria-label="Add participant">Add</button></div><input id="manual-implicit" hidden placeholder="Recoverable participant (from context)" aria-label="Implicit participant recoverable from context"><div id="manual-actor-wrap" hidden><label for="manual-actor-group">Actor group</label>'+tip('Beneficiaries and social groups','rdmo','manual-actor-group')+'<select id="manual-actor-group">'+options('Beneficiaries and social groups','',x=>x!=='not_expressed')+'</select></div><div class="manual-participants">'+r.participants.map((p,i)=>'<div><span><b>'+esc(label('Participant roles',p.role))+'</b> '+esc(p.words||p.presence)+(p.group?' · '+esc(label('Beneficiaries and social groups',p.group)):'')+'</span><button type="button" data-manual-remove-participant="'+i+'" aria-label="Remove participant">×</button></div>').join('')+'</div>'+helpArea()+'</div>';
 }
 function editor(r){
  const previous=records().findIndex(x=>x.clause_id===r.clause_id)>0;
- return '<div class="manual-editor manual-coding-form"><div class="manual-evidence"><div class="manual-editor-top"><label for="manual-evidence" class="coding-evidence-label">Selected clause</label><div class="manual-editor-nav"><button type="button" data-manual-action="previous" aria-label="Previous clause" title="Previous clause" '+(previous?'':'disabled')+'>←</button><button type="button" data-manual-action="adjust">Adjust boundary</button><button type="button" data-manual-action="overview">All clauses</button><button type="button" data-manual-action="save">Save</button><button type="button" class="manual-primary" data-manual-action="save-next">Save &amp; next</button></div></div><textarea readonly id="manual-evidence" aria-label="Selected clause. Highlight words to assign the process or participants." rows="'+Math.min(3,Math.max(2,Math.ceil(r.clause_text.length/95)))+'">'+esc(r.clause_text)+'</textarea><p class="manual-status" role="status">'+esc(notice||'')+'</p></div><div class="manual-coding-fields">'+category('process_type',r)+category('voice',r)+'<div class="manual-field manual-wide"><label for="manual-process">Process</label>'+tip('Coding fields','process')+'<div class="manual-span-row"><input readonly id="manual-process" value="'+esc(r.process)+'" placeholder="Select process words in clause"><button type="button" data-manual-action="process">Use selected words</button></div>'+helpArea()+'</div>'+participantEditor(r)+multi('institutional_priority',r)+multi('represented_beneficiary',r)+'</div><div class="manual-coding-footer"><details class="manual-note"'+(r.coding_review_note?' open':'')+'><summary>Note (optional)</summary><label class="manual-note-label" for="manual-note">Coding note</label><textarea id="manual-note" rows="2" data-manual-field="coding_review_note">'+esc(r.coding_review_note)+'</textarea></details><div class="manual-actions"><button type="button" data-manual-action="delete">'+(suggested(r)?'Exclude suggestion':'Delete clause')+'</button></div></div></div>';
+ const issues=codingIssues(r);
+ const message=notice||issues.join(' ');
+ return '<div class="manual-editor manual-coding-form"><div class="manual-evidence"><div class="manual-editor-top"><label for="manual-evidence" class="coding-evidence-label">Selected clause</label><div class="manual-editor-nav"><button type="button" data-manual-action="previous" aria-label="Previous clause" title="Previous clause in source order" '+(previous?'':'disabled')+'>←</button><button type="button" data-manual-action="adjust">Adjust boundary</button><button type="button" data-manual-action="overview">All clauses</button><button type="button" data-manual-action="save">Save</button><button type="button" class="manual-primary" data-manual-action="save-next" title="'+(reviewAll?'Save and advance in source order':'Save and advance to the next unreviewed clause')+'">Save &amp; next</button></div></div><textarea readonly id="manual-evidence" aria-label="Selected clause. Highlight words to assign the process or participants." rows="'+Math.min(3,Math.max(2,Math.ceil(r.clause_text.length/95)))+'">'+esc(r.clause_text)+'</textarea><p class="manual-status" role="status">'+esc(message)+'</p></div><div class="manual-coding-fields">'+category('process_type',r)+category('voice',r)+'<div class="manual-field manual-wide"><label for="manual-process">Process</label>'+tip('Coding fields','process')+'<div class="manual-span-row"><input readonly id="manual-process" value="'+esc(r.process)+'" placeholder="Select process words in clause"><button type="button" data-manual-action="process">Use selected words</button></div>'+helpArea()+'</div>'+participantEditor(r)+multi('institutional_priority',r)+multi('represented_beneficiary',r)+'</div><div class="manual-coding-footer"><details class="manual-note"'+(r.coding_review_note?' open':'')+'><summary>Evidence / uncertainty note (optional)</summary><label class="manual-note-label" for="manual-note">Contextual evidence, referent or coding uncertainty</label><textarea id="manual-note" rows="2" data-manual-field="coding_review_note">'+esc(r.coding_review_note)+'</textarea></details><div class="manual-actions"><button type="button" data-manual-action="delete">'+(suggested(r)?'Exclude suggestion':'Delete clause')+'</button></div></div></div>';
 }
 function readout(r){
  const p=r.participants;
@@ -305,7 +325,7 @@ function overview(){
  if(enabled){
   const page=pageProgress(activeSource());
   const summary='<div class="page-coding-progress"><div><b data-page-status="'+page.status+'">'+esc(pageLabels[page.status])+'</b><span>'+page.done+' coded · '+page.rejected+' excluded · '+page.pending+' to review</span></div><div class="page-coding-track" role="progressbar" aria-label="Candidate boundaries reviewed" aria-valuemin="0" aria-valuemax="'+Math.max(1,page.total)+'" aria-valuenow="'+(page.done+page.rejected)+'"><i style="width:'+(page.total?100*(page.done+page.rejected)/page.total:0)+'%"></i></div><button type="button" data-manual-action="page-completion" '+(!page.complete&&!page.canComplete?'disabled':'')+'>'+ (page.complete?'Reopen page':'Confirm page complete')+'</button>'+(!page.complete&&!page.canComplete?'<small>Resolve every proposed boundary before confirming.</small>':'')+'</div>';
-  const out=summary+'<p class="coding-overview-instructions">Select a clause below, or select text in the source to code it.</p><button type="button" class="manual-primary" data-manual-action="use" '+(candidate?'':'disabled')+'>Select text to code</button><p class="manual-status" role="status">'+esc(notice)+'</p>';
+  const out=summary+'<p class="coding-overview-instructions">Select a clause below, or select text in the source to code it. Use Review all in order to revisit existing codes under codebook v0.7.</p><div class="coding-start-actions"><button type="button" class="manual-primary" data-manual-action="review-all" '+(rs.length?'':'disabled')+'>Review all in order</button><button type="button" data-manual-action="use" '+(candidate?'':'disabled')+'>Select text to code</button></div><p class="manual-status" role="status">'+esc(notice)+'</p>';
   return out+(rs.length?'<h3>Clauses to review</h3><div class="manual-clause-list">'+rs.map(r=>'<button type="button" data-manual-open="'+esc(r.clause_id)+'"><span>'+esc(r.clause_text)+'</span><small>'+esc(coded(r)?label('Process types',r.process_type):suggested(r)?'Suggested · uncoded':'Draft')+'</small></button>').join('')+'</div>':'');
  }
  if(!done.length)return '<p class="lm-empty">Not coded yet. Clause analysis will appear after researcher coding.</p>';
@@ -327,7 +347,7 @@ function refresh(left=false){
  lensToolbar();updateButtons();updateWorkflowStatus();
 }
 function showOverview(){
- selected=null;candidate=null;notice='';refresh(true);
+ selected=null;candidate=null;notice='';if(!enabled)lensFilter='';refresh(true);
  const body=document.querySelector('.reading-annotations .reading-scroll');if(body)body.scrollTop=0;
 }
 const hasReadingSelection=()=>!enabled&&!!selected&&!!document.querySelector('.reading-language .manual-reading-detail');
@@ -351,6 +371,7 @@ function save(r,advance=false){
  if(!r.institutional_priority.length)missing.push('priority');
  if(!r.represented_beneficiary.length)missing.push('beneficiary');
  if(missing.length){status('Complete '+missing.join(', ')+'. Your draft is retained.');return;}
+ const issues=codingIssues(r);if(issues.length){status(issues.join(' ')+' Your draft is retained.');return;}
  const prior=workspace.imported[r.clause_id],machine=prior?.coding_provenance==='machine_proposed';
  const changed=machine&&fields.some(k=>JSON.stringify(prior[k])!==JSON.stringify(r[k]));
  const provenance=machine?(changed?'human_edited':'human_accepted'):(r.coding_provenance||'human_original');
@@ -359,9 +380,9 @@ function save(r,advance=false){
   notice='Clause saved locally. Export XLSX to retain your work.';
   if(advance){
    const rs=records(),i=rs.findIndex(x=>x.clause_id===r.clause_id);
-   const next=[...rs.slice(i+1),...rs.slice(0,i)].find(x=>!coded(x));
+   const next=reviewAll?rs[i+1]:[...rs.slice(i+1),...rs.slice(0,i)].find(x=>!coded(x));
    selected=next?.clause_id||null;candidate=null;
-   if(!next)notice='Clause saved locally. All proposed boundaries reviewed; confirm the page after checking the full source.';
+   if(!next){notice=reviewAll?'Reached the end of the source. Check any remaining candidates and the full text before confirming completion.':'Clause saved locally. All proposed boundaries reviewed; confirm the page after checking the full source.';reviewAll=false;}
   }
  }
  refresh(true);
@@ -425,10 +446,19 @@ document.addEventListener('keyup',capture);
 document.addEventListener('click',event=>{
  const target=event.target;
  const t=target.closest('button,[data-manual-clause]');
- // Dismiss on a plain click anywhere outside the clause. Preserve links, menus,
- // interactive controls, copying selected text, and the researcher coding mode.
+ const filterControl=target.closest('[data-manual-filter],[data-manual-lens],[data-manual-clear]');
+ const interactive=target.closest('button,a,summary,input,select,textarea,label,[role="button"],[contenteditable],dialog,[role="dialog"],.reading-workbook-details');
+ // A click outside a category selection clears only the category, not its lens.
+ // Do not replace controls before their native click/change handlers have run.
+ if(!enabled&&lensFilter&&!filterControl&&!getSelection()?.toString()){
+  lensFilter='';
+  if(!interactive&&!t){showOverview();return;}
+  if(!target.closest('[data-manual-clause],[data-manual-open],[data-manual-action="overview"]'))
+   setTimeout(()=>{if(!enabled&&!lensFilter&&state.route==='language')refresh(true);},0);
+ }
+ // Preserve links, menus, text selection and the research editor.
  if(!t){
-  if(hasReadingSelection()&&!target.closest('a,summary,input,select,textarea,label,[role="button"],[contenteditable],dialog,[role="dialog"],.reading-workbook-details')&&!getSelection()?.toString())showOverview();
+  if(hasReadingSelection()&&!interactive&&!getSelection()?.toString())showOverview();
   return;
  }
  const action=t.dataset.manualAction,open=t.dataset.manualOpen||t.dataset.manualClause;
@@ -440,7 +470,7 @@ document.addEventListener('click',event=>{
   else{lens=t.dataset.manualDimension;lensFilter=prev===lens&&filter===t.dataset.manualFilter?'':t.dataset.manualFilter;}
   refresh(true);const target=[...document.querySelectorAll('[data-manual-lens],[data-manual-filter]')].find(b=>t.dataset.manualLens?b.dataset.manualLens===lens:b.dataset.manualFilter===lensFilter&&b.dataset.manualDimension===lens);target?.focus({preventScroll:true});return;
  }
- if(open){if(t.dataset.manualClause&&getSelection()?.toString()&&candidate)return;event.preventDefault();event.stopImmediatePropagation();selected=open;candidate=null;getSelection()?.removeAllRanges();notice='';refresh(true);focusEditor();return;}
+ if(open){if(t.dataset.manualClause&&getSelection()?.toString()&&candidate)return;event.preventDefault();event.stopImmediatePropagation();selected=open;candidate=null;if(!enabled)lensFilter='';getSelection()?.removeAllRanges();notice='';refresh(true);focusEditor();return;}
  if(t.dataset.manualHelp){
   event.preventDefault();const field=t.closest('.manual-field'),area=field?.querySelector('.manual-tip');if(!area)return;
   const s=t.dataset.manualHelp,k=t.dataset.key,id=t.dataset.select,chosen=id?document.getElementById(id)?.value:'';
@@ -465,7 +495,7 @@ document.addEventListener('click',event=>{
   return;
  }
  if(t.hasAttribute('data-manual-mode')){
-  event.preventDefault();event.stopImmediatePropagation();enabled=!enabled;selected=null;candidate=null;state.sourceReview=false;state.languageMode='analysis';if(window.LanguageMatrix?.ui)window.LanguageMatrix.ui.view='timeline';render();return;
+  event.preventDefault();event.stopImmediatePropagation();enabled=!enabled;selected=null;candidate=null;reviewAll=false;lensFilter='';state.sourceReview=false;state.languageMode='analysis';if(window.LanguageMatrix?.ui)window.LanguageMatrix.ui.view='timeline';render();return;
  }
  if(t.hasAttribute('data-source-review')){enabled=false;return;}
  const r=current();
@@ -476,6 +506,7 @@ document.addEventListener('click',event=>{
  if(action==='overview'){showOverview();return;}
  if(action==='cancel-boundary'){refresh();focusEditor();return;}
  if(action==='page-completion'){setPageCompletion();return;}
+ if(action==='review-all'&&enabled){const first=records()[0];if(first){reviewAll=true;selected=first.clause_id;candidate=null;notice='Reviewing in source order under codebook v0.7.';refresh(true);focusEditor();}return;}
  if(!r)return;
  if(action==='save'||action==='save-next'){save(r,action==='save-next');return;}
  if(action==='previous'&&enabled){const rs=records(),i=rs.findIndex(x=>x.clause_id===r.clause_id);if(i>0){selected=rs[i-1].clause_id;notice='';refresh(true);focusEditor();}return;}
@@ -518,7 +549,7 @@ document.addEventListener('change',event=>{
 });
 document.addEventListener('input',event=>{const r=current();if(r&&event.target.id==='manual-note')mutate(r,{coding_review_note:event.target.value});});
 document.addEventListener('keydown',event=>{
- if(event.key==='Escape'&&hasReadingSelection()&&event.target.closest('.reading-language')&&!event.target.closest('dialog,[role="dialog"],.reading-workbook-details')){
+ if(event.key==='Escape'&&(hasReadingSelection()||(!enabled&&!!lensFilter))&&event.target.closest('.reading-language')&&!event.target.closest('dialog,[role="dialog"],.reading-workbook-details')){
   event.preventDefault();
   const id=selected;
   showOverview();
@@ -540,7 +571,7 @@ const oldRender=render;let lastKey='';
 render=async function manualRender(){
  await ready;if(state.language)ensure();
  const key=state.route+':'+state.region+':'+state.year+':'+state.languageMode;
- if(key!==lastKey){selected=null;candidate=null;lensFilter='';lastKey=key;}
+ if(key!==lastKey){selected=null;candidate=null;lensFilter='';reviewAll=false;lastKey=key;}
  await oldRender();
  if(state.route==='language'&&state.languageMode==='analysis'&&state.language?.clauses.some(b=>b.source_only)){
   const header=document.querySelector('.reading-language .reading-about>header');

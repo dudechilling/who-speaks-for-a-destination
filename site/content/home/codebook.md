@@ -1,12 +1,12 @@
 ---
 title: Codebook
-version: '0.6'
-status: Accepted
+version: '0.7'
+status: Researcher review pending
 ---
 
 # Codebook
 
-*Work in progress. The coding structure is approved; the methodology summary describes the intended completed workflow and will be checked before submission.*
+*Version 0.7 — revised decision rules for researcher review. The six coding fields and category identifiers are unchanged. Existing annotations are not automatically recoded. The researcher will review the 2002 reference page before proceeding to contemporary pages.*
 
 The Language page of this mini-site compares the language used by B.C.'s five independent regional destination management organizations (RDMOs) to describe their work and the people they serve. The aim was to see whether their priorities shifted from economic and industry development toward community development, and whether their language placed more emphasis on residents over time.
 
@@ -14,7 +14,7 @@ About pages from 1995–2026 were selected based on their availability through t
 
 The pages were divided into clauses and coded using the structure below. Systemic functional linguistics (SFL) helped identify what was happening and who was involved. The coding also identified the priorities and beneficiaries expressed in the text. Critical discourse analysis (CDA) helped examine these changes in their wider context.
 
-Earl independently coded the earliest and latest available About pages for each RDMO. Codex used this codebook and those pages as examples to propose codes for the remaining pages. Earl reviewed the proposed codes and either accepted or edited them. The charts and tables show frequency counts, with footnotes identifying the percentage of codes Earl originally assigned, accepted or edited, and any Codex proposals still awaiting review.
+The intended workflow is for the researcher to code the earliest and latest available About pages for each RDMO, then use reviewed examples to guide any authorized AI proposals for intermediate pages. The researcher will accept, edit or reject proposals. At present, the first reference page is under review. Charts and tables count reviewed annotations; they do not establish complete coverage of every document or independently verify organizational conduct.
 
 The examples below illustrate the categories in a tourism context; they are not quotations or coded findings from the corpus.
 
@@ -22,12 +22,12 @@ The examples below illustrate the categories in a tourism context; they are not 
 
 | ID | Label | Tooltip |
 |---|---|---|
-| `process_type` | Process type | What kind of action, experience or state is represented? Example: “We promote the region” uses a material process. |
-| `process` | Process | Which words express the process? Example: “We promote the region” → promote. |
-| `participants` | Participants | Who or what is involved, and in what role? Example: “We support operators” → We (Actor); operators (Goal). |
-| `voice` | Voice | Is the process expressed in active or passive voice? Example: “The region is promoted by the RDMO” is passive. |
-| `institutional_priority` | Institutional priority | What objective or area of work is expressed? Example: “We attract visitors” → destination marketing. |
-| `represented_beneficiary` | Represented beneficiary | Who is presented as receiving a benefit or support? Example: “We provide grants to members” → organizational members. |
+| `process_type` | Process type | Classify the represented process, not its presumed social effect. Example: “We promote the region” uses a material process; an institutional meeting or joint planning activity normally represents material action, not physiological behaviour. |
+| `process` | Process | Select the exact original words expressing the process, including relevant auxiliaries and non-finite markers. Example: “Programs will be developed” → will be developed. |
+| `participants` | Participants | Assign grammatical roles before interpreting social groups. Pronouns are explicit; select their source words and note the referent if useful. A location, source or time is normally circumstantial, not a participant. Example: “We support operators in the region” → We (Actor); operators (Goal); in the region (location, not coded as a participant). |
+| `voice` | Voice | Use the active/passive distinction where grammatically applicable. For this project, relational and existential clauses use Not applicable. Example: “The region is promoted by the RDMO” is passive; “We are an association” is not applicable. |
+| `institutional_priority` | Institutional priority | Code the stated objective or area of work, not all possible consequences. Add multiple priorities only when each has textual support. Example: “We attract visitors and increase their spending” expresses destination marketing and economic development across its processes. |
+| `represented_beneficiary` | Represented beneficiary | Identify a group explicitly presented as benefiting, or clearly recoverable as the beneficiary from nearby text. Do not infer a benefit merely from tourism growth, location, participation or organizational ownership. Example: “We provide grants to members” → organizational members; “We attract visitors to the region” does not by itself identify residents as beneficiaries. |
 
 ## Process types
 
@@ -37,7 +37,7 @@ The examples below illustrate the categories in a tourism context; they are not 
 | `mental` | Mental | Thinking, feeling, wanting or perceiving. Example: “We believe tourism can benefit communities.” |
 | `relational` | Relational | Being, having, describing or identifying. Example: “We are a regional tourism association.” |
 | `verbal` | Verbal | Saying or communicating. Example: “We announce new tourism initiatives.” |
-| `behavioural` | Behavioural | Observable behaviour, such as laughing or breathing. Example: “Visitors watch the annual festival.” |
+| `behavioural` | Behavioural | Physiological or psychological behaviour. Do not classify routine institutional activity as behavioural merely because people perform it. Example: “Visitors watch the annual festival.” |
 | `existential` | Existential | Expressing the existence of something. Example: “There are five visitor centres in the region.” |
 | `unclear` | Unclear | The process type needs further review. Example: “We see opportunities” could refer to perception or recognition; review the context. |
 
@@ -45,18 +45,18 @@ The examples below illustrate the categories in a tourism context; they are not 
 
 | ID | Label | Tooltip |
 |---|---|---|
-| `actor` | Actor | Material: who or what performs the action? Example: “The association promotes the region” → The association. |
+| `actor` | Actor | Material: who or what is grammatically represented as performing the action? Classify the actual Actor, not an associated stakeholder. Example: “Visitor feedback drives change” → Visitor feedback (Non-social Actor). |
 | `goal` | Goal | Material: who or what is acted upon or affected? Example: “We develop new trails” → new trails. |
-| `recipient` | Recipient | Material: who receives something? Example: “We give members grants” → members. |
+| `recipient` | Recipient | Material: who or what receives a transferred good, service or benefit? Do not use Recipient for geographical location or a funding source merely because it follows a preposition. Example: “We give members grants throughout the region” → members. |
 | `client` | Client | Material: for whom is the action performed? Example: “We prepare marketing materials for operators” → operators. |
 | `scope` | Scope | Material: what specifies the action without being affected by it? Example: “We conduct a tourism survey” → a tourism survey. |
 | `senser` | Senser | Mental: who thinks, feels, wants or perceives? Example: “We believe in sustainable tourism” → We. |
 | `phenomenon` | Phenomenon | Mental: what is thought, felt, wanted or perceived? Example: “We value community partnerships” → community partnerships. |
 | `carrier` | Carrier | Relational: who or what is being described? Example: “Our region is diverse” → Our region. |
-| `attribute` | Attribute | Relational: what quality or status is assigned? Example: “Our region is diverse” → diverse. |
+| `attribute` | Attribute | Relational: select the complete quality, class membership or status assigned to the Carrier, including meaningful quantifiers. Example: “We are one of three associations” → one of three associations. |
 | `token` | Token | Relational: who or what is being identified? Example: “Our mission is tourism promotion” → Our mission. |
 | `value` | Value | Relational: what supplies the identifying meaning? Example: “Our mission is tourism promotion” → tourism promotion. |
-| `possessor` | Possessor | Relational: who or what has something? Example: “Our association has 200 members” → Our association. |
+| `possessor` | Possessor | Relational possession: who or what has something? Use the source pronoun when present rather than substituting its referent. Example: “It has 200 members” → It. |
 | `possessed` | Possessed | Relational: what is possessed? Example: “Our association has 200 members” → 200 members. |
 | `sayer` | Sayer | Verbal: who communicates? Example: “The association announces new programs” → The association. |
 | `receiver` | Receiver | Verbal: who receives the communication? Example: “We inform members about changes” → members. |
@@ -68,7 +68,7 @@ The examples below illustrate the categories in a tourism context; they are not 
 | `other_role` | Other | A participant with a role outside this list. Example: “We show visitors the region” → review any participant outside the listed roles. |
 | `unclear_role` | Unclear | The participant's role needs further review. Example: “We support development” → review whether development is Goal or Scope. |
 
-Use the original words for processes and participants. A participant can be explicit, implicit or omitted. An implicit participant is recoverable from the text; an omitted participant cannot be identified from it.
+Use exact original words for explicit processes and participants. An explicit pronoun is a participant even if its referent appears in an earlier clause. An implicit participant is absent from the selected clause but recoverable from its immediate grammatical or discourse context; record the recoverable identity rather than guessing. An omitted participant is absent and cannot be reliably identified. Keep a program, its administering organization and its members distinct unless the source establishes their relationship. For material agency, classify an abstract or inanimate Actor as Non-social Actor unless the wording represents an identifiable social actor performing the action.
 
 ## Voice
 
@@ -76,7 +76,7 @@ Use the original words for processes and participants. A participant can be expl
 |---|---|---|
 | `active` | Active | The clause uses active voice, as in “We develop programs.” Example: “We market the destination.” |
 | `passive` | Passive | The clause uses passive voice, as in “Programs are developed.” Example: “The destination is marketed by our association.” |
-| `not_applicable` | Not applicable | The active/passive distinction does not apply to this clause. Example: “We are a non-profit association.” |
+| `not_applicable` | Not applicable | Project convention for relational and existential clauses, and other clauses without an applicable active/passive contrast. Example: “We are a non-profit association.” |
 | `unclear` | Unclear | Voice needs further review. Example: “Our work is supported” may require context to identify a process and its voice. |
 
 ## Institutional priorities
@@ -84,7 +84,7 @@ Use the original words for processes and participants. A participant can be expl
 | ID | Label | Tooltip |
 |---|---|---|
 | `destination_marketing` | Destination marketing | Promoting destinations and attracting or retaining visitors. Example: “We attract visitors to the region.” |
-| `economic_development` | Economic development | Growing spending, employment, revenue, investment or economic activity. Example: “We increase regional tourism revenue.” |
+| `economic_development` | Economic development | Growing spending, employment, revenue, investment or economic activity. Explicit spending and revenue objectives belong here, not automatically under destination marketing. Example: “We increase regional tourism revenue.” |
 | `industry_development` | Industry development | Supporting tourism businesses, operators or industry capacity. Example: “We train tourism operators.” |
 | `community_development` | Community development | Improving residents' well-being, quality of life, services or community capacity. Example: “We improve residents’ quality of life.” |
 | `environmental_stewardship` | Environmental stewardship | Protecting, restoring or responsibly managing the environment. Example: “We protect natural areas.” |
@@ -96,17 +96,17 @@ Use the original words for processes and participants. A participant can be expl
 
 ## Beneficiaries and social groups
 
-These groups identify beneficiaries and material Actors. Mentioning a group does not make it a beneficiary. Benefits must be expressed or clear from the surrounding text. Use the most specific applicable group for each participant.
+These groups identify represented beneficiaries and material Actors in separate fields. A mentioned group, a grammatical participant or a place is not automatically a beneficiary. Code a beneficiary only if a benefit, support or service is explicitly directed to the group or the relationship is clearly established by immediate surrounding text. Use Not expressed when no beneficiary is identifiable; use Unclear when the wording expresses a benefit but its recipient remains ambiguous. Record a brief note when contextual recovery or competing interpretations matter. Select the most specific supported group; add multiple groups only if each has its own textual warrant. Do not infer actual economic or social outcomes from promotional claims.
 
 | ID | Label | Tooltip |
 |---|---|---|
 | `tourism_industry` | Tourism businesses and operators | Tourism enterprises, operators or industry participants. Example: “We train tourism operators.” |
 | `members` | Organizational members | People or organizations identified through membership. Example: “Our members receive marketing support.” |
-| `residents_communities` | Residents and communities | Local people or communities, rather than a geographical area. Example: “Our programs benefit local residents.” |
+| `residents_communities` | Residents and communities | Local people or communities represented as benefiting, not simply a named destination or region. Example: “Our programs benefit local residents.” |
 | `visitors_travellers` | Visitors and travellers | Tourists, visitors or travellers. Example: “We improve the visitor experience.” |
 | `indigenous_peoples_nations` | Indigenous peoples and Nations | Indigenous peoples, communities or Nations. Example: “We provide support to First Nations communities.” |
 | `government` | Government | Governments or public-sector authorities. Example: “We provide municipalities with tourism data.” |
-| `rdmo` | RDMO itself | The regional destination organization. Example: “The program strengthens our association.” |
+| `rdmo` | RDMO itself | The regional destination organization. Owning a plan or administering a program alone does not establish a benefit. Example: “The program strengthens our association.” |
 | `other` | Other | A group or entity outside these categories. Example: “Our campaign supports local charities.” |
 | `not_expressed` | Not expressed | No beneficiary is identifiable in the text. Example: “We develop a regional plan” names no beneficiary. |
 | `non_social` | Non-social Actor | An object, event or abstract concept acting in a material process; used for agency only. Example: “Tourism revenue supports jobs” → Tourism revenue is a non-social Actor. |
@@ -126,7 +126,18 @@ These dimensions guide interpretation of selected passages rather than adding co
 
 | ID | Label | Tooltip |
 |---|---|---|
-| `human_original` | Human original | Independently coded by the researcher. Example: Earl selected and coded an About-page clause without an AI proposal. |
+| `human_original` | Human original | A researcher-initiated annotation, rather than an accepted or edited machine code proposal. This field identifies the origin of the code, not the absence of AI-assisted methodological review; disclose such review separately. Example: the researcher assigns codes to a source clause and later revises them after reviewing the codebook. |
 | `human_accepted` | Human accepted | A machine proposal reviewed and accepted by the researcher. Example: Earl reviewed a proposed process type and kept it. |
 | `human_edited` | Human edited | A machine proposal reviewed and revised by the researcher. Example: Earl changed a proposed beneficiary after review. |
 | `machine_proposed` | Machine proposed | A machine proposal awaiting human review. Example: Codex proposed a process type; Earl has not reviewed it. |
+
+## Clause boundary and review rules
+
+- Use the clause as the unit of analysis, not the sentence or paragraph. Separate coordinated processes when each can be coded with its own recoverable participants and meaning.
+- Include finite and non-finite processes, including embedded purpose or mission clauses, when they express a distinct eligible institutional action, relationship or objective. Retain surrounding context for attribution, modality and negation. Do not count the same process twice across overlapping annotations.
+- A heading, list stem or fragment without a process is not independently coded as a clause. If a stem contains a process, evaluate it separately; retain the link to its list or complement. Do not invent a missing process or participant.
+- Keep geographical circumstances separate from grammatical participants. In the absence of a dedicated circumstance field, retain these words in the source and do not force a participant code. A place can be a participant if the grammar genuinely assigns it a participant role.
+- Resolve each candidate boundary by coding, adjustment or explicit exclusion. Review the whole source for eligible omitted clauses before confirming completion. A suggested boundary is not an established clause.
+- For comparisons, distinguish reviewed clause counts from page completion. Use the number of reviewed clauses as the denominator, and remember priorities and beneficiaries may have multiple codes per clause. A partial page is not a complete representation of its period.
+- Re-review the reference page using these rules before applying them to other periods. Save any material coding uncertainty or contextual justification in the optional note. Preserve the original workbook and record AI-assisted rule development and review in the project disclosure.
+
