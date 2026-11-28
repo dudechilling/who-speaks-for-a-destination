@@ -1,4 +1,4 @@
-"""Stamp the staged Pages entry point with immutable, content-addressed JS/CSS URLs."""
+"""Stamp the staged Pages entry point with content-addressed runtime and codebook URLs."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -9,6 +9,8 @@ from urllib.parse import urljoin
 
 SITE = Path("site")
 INDEX = SITE / "index.html"
+CODEBOOK = SITE / "content/home/codebook.md"
+CODEBOOK_META = re.compile(r'<meta name="atlas-codebook" content="(\./content/home/codebook\.[a-f0-9]{16}\.md)">')
 ASSET = re.compile(r'(?P<attr>(?:href|src)=")(?P<path>\./[^"?]+\.(?:js|css))"')
 MARKER = re.compile(r'<meta name="atlas-release" content="[a-f0-9]+">\n')
 FINGERPRINT = re.compile(r'\.[a-f0-9]{16}\.(?:js|css)$')
@@ -30,9 +32,13 @@ def stamp(release):
     html, count = ASSET.subn(replace, html)
     if not count or "./clause-coding." not in html:
         raise ValueError("Expected local scripts and stylesheets were not stamped")
-    html = html.replace("</head>", f'<meta name="atlas-release" content="{release}">\n</head>', 1)
+    codebook_data = CODEBOOK.read_bytes()
+    codebook_copy = CODEBOOK.with_name(CODEBOOK.stem + "." + digest(codebook_data)[:16] + CODEBOOK.suffix)
+    codebook_copy.write_bytes(codebook_data)
+    codebook_path = "./" + codebook_copy.relative_to(SITE).as_posix()
+    html = html.replace("</head>", f'<meta name="atlas-release" content="{release}">\n<meta name="atlas-codebook" content="{codebook_path}">\n</head>', 1)
     INDEX.write_text(html, encoding="utf-8")
-    print(f"Versioned {count} local assets for {release}")
+    print(f"Versioned {count} local JS/CSS assets and the codebook for {release}")
 
 def fetch(url):
     req = Request(url, headers={"Cache-Control": "no-cache", "User-Agent": "research-atlas-release-check"})
@@ -48,6 +54,15 @@ def verify(base, release):
     assets = [m["path"] for m in ASSET.finditer(local)]
     if not assets or not all(FINGERPRINT.search(p) for p in assets):
         raise ValueError("Staged asset references are not fingerprinted")
+    codebook_match = CODEBOOK_META.search(local)
+    if not codebook_match:
+        raise ValueError("Staged HTML lacks a fingerprinted codebook reference")
+    codebook_path = codebook_match.group(1)
+    expected_codebook = CODEBOOK.read_bytes()
+    if (SITE / codebook_path).read_bytes() != expected_codebook:
+        raise ValueError("Staged codebook differs from its canonical source")
+    if digest(expected_codebook)[:16] not in codebook_path:
+        raise ValueError("Codebook fingerprint differs from its content")
     for attempt in range(8):
         try:
             served = fetch(url).decode("utf-8")
@@ -60,7 +75,12 @@ def verify(base, release):
                 expected = (SITE / path).read_bytes()
                 if digest(fetch(urljoin(url, path))) != digest(expected):
                     raise ValueError("Public asset differs: " + path)
-            print(f"Verified live release {release} and {len(assets)} JS/CSS assets")
+            public_codebook = CODEBOOK_META.search(served)
+            if not public_codebook or public_codebook.group(1) != codebook_path:
+                raise ValueError("Public HTML references a different codebook")
+            if digest(fetch(urljoin(url, codebook_path))) != digest(expected_codebook):
+                raise ValueError("Public codebook differs from canonical source")
+            print(f"Verified live release {release}, {len(assets)} JS/CSS assets and canonical codebook {codebook_path}")
             return
         except (OSError, ValueError) as error:
             print(f"Live verification attempt {attempt + 1}: {error}", flush=True)

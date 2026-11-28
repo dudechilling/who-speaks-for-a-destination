@@ -22,7 +22,19 @@ const state={route:'home',languageMode:'analysis',slide:0,region:'island',year:n
 const iconPaths={map:'<path d="M4 7 15 4l8 3 11-3v25l-11 3-8-3-11 3V7Z"/><path d="M15 4v25M23 7v25"/><circle cx="20" cy="16" r="3"/>',speech:'<path d="M4 6h28v18H17l-7 8v-8H4z" fill="currentColor" stroke="none"/>',governance:'<rect x="5" y="4" width="27" height="21"/><path d="M10 29h17M18 25v4M18 9v5M11 16h14M11 16v4M25 16v4"/><rect x="8" y="20" width="6" height="4" fill="currentColor" stroke="none"/><rect x="21" y="20" width="6" height="4" fill="currentColor" stroke="none"/>',performance:'<rect x="4" y="4" width="28" height="22"/><path d="M18 26v6M9 32h18M18 10v10l7 0a7 7 0 0 0-7-10Z"/><path d="M15 11a9 9 0 0 0-2 16" stroke-width="3"/>',document:'<path d="M8 3h16l7 7v25H8z"/><path d="M24 3v8h7M13 17h13M13 22h13M13 27h13"/><path d="M3 9v28h22"/>',home:'<path d="m3 16 15-13 15 13v18H22V23h-8v11H3z" fill="currentColor" stroke="none"/>'};
 const svgIcon=(id,cls='')=>'<svg class="'+cls+'" viewBox="0 0 36 39" role="img" aria-label="'+esc(id)+'" focusable="false">'+(iconPaths[id]||'')+'</svg>';
 function dateYear(v){if(v instanceof Date&&!Number.isNaN(+v))return v.getUTCFullYear();if(typeof v==='number'&&Number.isFinite(v)){const p=XLSX.SSF.parse_date_code(v);return p?.y||null}const d=new Date(v);if(!Number.isNaN(+d))return d.getUTCFullYear();const match=String(v??'').match(/\b(?:19|20)\d{2}\b/);return match?Number(match[0]):null}
-async function getText(file){try{const path=file==='content/home/codebook.md'?file+'?v=0.7':file;const r=await fetch(asset(path));return r.ok?await r.text():''}catch{return ''}}
+let codebookRequest=null;
+async function getText(file){
+ try{
+  if(file==='content/home/codebook.md'){
+   if(!codebookRequest){
+    const versioned=document.querySelector('meta[name="atlas-codebook"]')?.content;
+    codebookRequest=fetch(asset(versioned||file),{cache:versioned?'default':'no-cache'}).then(r=>{if(!r.ok)throw new Error('Codebook unavailable');return r.text();}).catch(error=>{codebookRequest=null;throw error;});
+   }
+   return await codebookRequest;
+  }
+  const r=await fetch(asset(file));return r.ok?await r.text():'';
+ }catch{return ''}
+}
 function md(source){let out='',buffer=[];const flush=()=>{if(buffer.length){out+='<p>'+esc(buffer.join(' '))+'</p>';buffer=[]}};for(const line of source.replace(/\r/g,'').split('\n')){const s=line.trim(),m=s.match(/^(#{1,3})\s+(.+)$/);if(!s)flush();else if(m){flush();out+='<h'+m[1].length+'>'+esc(m[2])+'</h'+m[1].length+'>'}else buffer.push(s)}flush();return out}
 function credit(id){return DB.credits.find(x=>x.id===id)||{}} function imageFor(id){const a=credit(id);return a.public_url||asset('assets/images/'+(a.filename||'terrain.svg'))} function creditLabel(id){const a=credit(id);return '<span class="slide-credit">'+(a.link?'<a target="_blank" rel="noopener noreferrer" href="'+esc(a.link)+'">'+esc(a.credit)+' ↗</a>':esc(a.credit||'Image source pending'))+'</span>'}
 function rows(sheet,headerRow){const raw=XLSX.utils.sheet_to_json(sheet,{header:1,defval:''});const h=(raw[headerRow]||[]).map(x=>String(x).trim());return raw.slice(headerRow+1).filter(r=>r.some(x=>String(x).trim())).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]??''])))}
