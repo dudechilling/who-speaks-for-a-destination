@@ -70,7 +70,7 @@ async function check(page,size,route){
    // Source-only workbook review is enabled, not clause coding.
    await page.goto(base+'/#language');
    await page.locator('.reading-language .reading-annotations h2').waitFor();
-   assert.match(await page.locator('.reading-annotations').innerText(),/Not coded yet|coded clauses?/);
+   assert.match(await page.locator('.reading-annotations').innerText(),/Not coded yet|Represented beneficiaries/);
    const dockRoutes=await page.locator('#dock a').evaluateAll(nodes=>nodes.map(node=>node.dataset.route));
    assert.deepEqual(dockRoutes,['profiles','language','governance','corpus','home']);
    await page.locator('.reading-workbook-details summary').click();
@@ -104,7 +104,7 @@ async function check(page,size,route){
      await page.goto(base+'/#language');
      assert.equal(await page.locator('.reading-language [data-excerpt]').count(),0);
      assert.ok((await page.locator('.reading-flow').innerText()).trim().length>20);
-     assert.match(await page.locator('.reading-annotations').innerText(),/Not coded yet|coded clauses?/);
+     assert.match(await page.locator('.reading-annotations').innerText(),/Not coded yet|Represented beneficiaries/);
      assert.equal(await page.locator('.reading-source-picker').count(),0);
      await page.locator('[data-language-view="table"]').click();
      const scroll=page.locator('.comparison-scroll');
