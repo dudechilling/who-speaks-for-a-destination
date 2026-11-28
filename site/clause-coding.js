@@ -231,6 +231,11 @@ function refresh(left=false){
  if(left){const l=document.querySelector('.reading-language .reading-about .reading-scroll');if(l){const top=l.scrollTop;const rec=readingRecords(state.region,state.year);l.innerHTML=readingHighlightRows(rec.clauses,null,false);l.scrollTop=top;}}
  lensToolbar();updateButtons();
 }
+function showOverview(){
+ selected=null;candidate=null;notice='';refresh(true);
+ const body=document.querySelector('.reading-annotations .reading-scroll');if(body)body.scrollTop=0;
+}
+const hasReadingSelection=()=>!enabled&&!!selected&&!!document.querySelector('.reading-language .manual-reading-detail');
 function focusEditor(){
  const panel=document.querySelector('.reading-annotations');const body=panel?.querySelector('.reading-scroll');if(body)body.scrollTop=0;
  if(matchMedia('(max-width:820px)').matches)panel?.scrollIntoView({block:'start'});
@@ -303,7 +308,14 @@ document.addEventListener('selectionchange',capture);
 document.addEventListener('mouseup',capture);
 document.addEventListener('keyup',capture);
 document.addEventListener('click',event=>{
- const t=event.target.closest('button,[data-manual-clause]');if(!t)return;
+ const target=event.target;
+ const t=target.closest('button,[data-manual-clause]');
+ // Dismiss on a plain click anywhere outside the clause. Preserve links, menus,
+ // interactive controls, copying selected text, and the researcher coding mode.
+ if(!t){
+  if(hasReadingSelection()&&!target.closest('a,summary,input,select,textarea,label,[role="button"],[contenteditable],dialog,[role="dialog"],.reading-workbook-details')&&!getSelection()?.toString())showOverview();
+  return;
+ }
  const action=t.dataset.manualAction,open=t.dataset.manualOpen||t.dataset.manualClause;
  if(t.dataset.manualLens||t.dataset.manualFilter||t.hasAttribute('data-manual-clear')){
   event.preventDefault();event.stopImmediatePropagation();
@@ -346,7 +358,7 @@ document.addEventListener('click',event=>{
  if(t.dataset.manualRemove&&r){const k=t.dataset.manualRemove;mutate(r,{[k]:r[k].filter(x=>x!==t.dataset.value)});refresh();return;}
  if(!action)return;event.preventDefault();event.stopImmediatePropagation();
  if(action==='use'){makeClause();return;}
- if(action==='overview'){selected=null;notice='';refresh(true);const body=document.querySelector('.reading-annotations .reading-scroll');if(body)body.scrollTop=0;return;}
+ if(action==='overview'){showOverview();return;}
  if(action==='cancel-boundary'){refresh();focusEditor();return;}
  if(!r)return;
  if(action==='save'){save(r);return;}
@@ -389,6 +401,13 @@ document.addEventListener('change',event=>{
 });
 document.addEventListener('input',event=>{const r=current();if(r&&event.target.id==='manual-note')mutate(r,{coding_review_note:event.target.value});});
 document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&hasReadingSelection()&&event.target.closest('.reading-language')&&!event.target.closest('dialog,[role="dialog"],.reading-workbook-details')){
+  event.preventDefault();
+  const id=selected;
+  showOverview();
+  [...document.querySelectorAll('.reading-about [data-manual-clause]')].find(n=>n.dataset.manualClause===id)?.focus({preventScroll:true});
+  return;
+ }
  if(event.key!=='Enter'&&event.key!==' ')return;
  const t=event.target;if(t.matches('[data-manual-clause]')){event.preventDefault();t.click();return;}
  if(enabled&&t.matches('[data-source-block]')){event.preventDefault();const b=data.clauses.find(b=>b.id===t.dataset.sourceBlock);if(b){selected=null;chooseBlock(b);}}
