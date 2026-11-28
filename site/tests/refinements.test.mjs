@@ -115,8 +115,10 @@ test('Phase 01A preserves source block order and paragraph identifiers',()=>{
  const index=ctx.XLSX.utils.sheet_to_json(wb.Sheets.Index,{header:1,defval:''});
  const h=index[1], id=h.indexOf('source_id'), sheetColumn=h.indexOf('worksheet');
  const record=index.find((row,n)=>n>1&&row[id]==='VI-2002-01');
- const sheet=ctx.XLSX.utils.sheet_to_json(wb.Sheets[record[sheetColumn]],{defval:''});
- assert.ok(sheet.length>3);
+ const rows=ctx.XLSX.utils.sheet_to_json(wb.Sheets[record[sheetColumn]],{defval:''});
+ const sheet=rows.filter(row=>row.record_type!=='clause');
+ assert.equal(sheet.length,9);
+ assert.equal(rows.filter(row=>row.record_type==='clause').length,22);
  assert.ok(sheet.every(row=>row.source_order));
  assert.ok(sheet.some(row=>row.paragraph_id));
  assert.ok(sheet.every(row=>row.source_review_status==='Awaiting researcher review'));

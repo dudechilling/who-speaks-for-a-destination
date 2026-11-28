@@ -108,9 +108,9 @@ async function check(page,size,route){
      assert.equal(await page.locator('.reading-source-picker').count(),0);
      await page.locator('[data-language-view="table"]').click();
      const scroll=page.locator('.lm-table-scroll');
-     await scroll.waitFor();
-     const table=await scroll.evaluate(n=>[n.clientWidth,n.scrollWidth,getComputedStyle(n).overflowX]);
-     assert.ok(table[1]>=table[0]&&table[2]==='auto','Language table has no local horizontal scroll');
+     await scroll.first().waitFor();
+     const tables=await scroll.evaluateAll(nodes=>nodes.map(n=>[n.clientWidth,n.scrollWidth,getComputedStyle(n).overflowX]));
+     assert.ok(tables.length>0&&tables.every(table=>table[1]>=table[0]&&table[2]==='auto'),'Language tables have no local horizontal scroll');
      await page.screenshot({path:path.join(screenshots,'390-language-table.png')});
    }
    await ctx.close();
