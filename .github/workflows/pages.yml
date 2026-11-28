@@ -106,6 +106,8 @@ jobs:
           node --test site/tests/*.mjs
           if grep -R -qi --exclude='ai-disclosure.md' 'lorem ipsum' site/content; then echo 'Unexpected placeholder found'; exit 1; fi
           grep -qi 'Editorial placeholder' site/content/ai-disclosure.md
+      - name: Fingerprint deployed JavaScript and CSS
+        run: python scripts/version_site_assets.py --release "$GITHUB_SHA"
       - uses: actions/configure-pages@v5
         with:
           enablement: true
@@ -134,3 +136,5 @@ jobs:
           exit 1
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify public release and asset bytes
+        run: python scripts/version_site_assets.py --release "$GITHUB_SHA" --verify-base 'https://dudechilling.github.io/who-speaks-for-a-destination/'

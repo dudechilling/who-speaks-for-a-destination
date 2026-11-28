@@ -28,6 +28,8 @@ jobs:
           cp governance.xlsx site/data/governance.xlsx
           curl -fsSL --retry 3 -m 45 https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js -o site/vendor/xlsx.full.min.js
           printf '%s\n' 'cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41  site/vendor/xlsx.full.min.js' | sha256sum -c -
+      - name: Fingerprint JavaScript and CSS as in deployment
+        run: python scripts/version_site_assets.py --release "$GITHUB_SHA"
       - name: Install headless browser
         run: |
           npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.56.1
