@@ -64,25 +64,45 @@ jobs:
           import hashlib
           ids={r['worksheet']:r for r in index_rows}
           code_fields=['process_type','process','participants','voice','institutional_priority','represented_beneficiary','coding_provenance']
+          assert book.sheetnames[0]=='Index' and 'Clauses' not in book.sheetnames and 'Codebook' in book.sheetnames
           total=0
-          required={'block_id','source_id','source_order','block_kind','paragraph_id','original_text','corrected_text','source_review_status','process_type','process','participants','voice','institutional_priority','represented_beneficiary'}
-          for sheet in [book[name] for name in book.sheetnames if name.startswith('SRC_')]:
+          all_blocks={}
+          all_clauses=[]
+          required={'record_type','source_order','text','source_url','block_id','source_id','clause_id','block_kind','paragraph_id','corrected_text','source_review_status','process_type','process','participants','voice','institutional_priority','represented_beneficiary'}
+          for name,source in ids.items():
+              sheet=book[name]
               values=list(sheet.values)
               columns=values[0]
               assert required.issubset(set(columns)),sheet.title
               records=[dict(zip(columns,row)) for row in values[1:]]
-              assert sheet.title in ids and records
-              assert all(r['source_id']==ids[sheet.title]['source_id'] for r in records)
-              assert [r['source_order'] for r in records]==list(range(1,len(records)+1))
-              assert all(r['original_text'] and '\ufffd' not in r['original_text'] for r in records)
-              assert all(r[field] in (None,'') for r in records for field in code_fields)
-              assert hashlib.sha256('\n'.join(r['original_text'] for r in records).encode()).hexdigest()==ids[sheet.title]['source_text_sha256']
-              total+=len(records)
-          assert total>0 and len([n for n in book.sheetnames if n.startswith('SRC_')])==len(index_rows)
+              assert records and all(r['source_id']==source['source_id'] and r['source_url']==source['source_url'] for r in records)
+              blocks=[r for r in records if r['record_type']!='clause']
+              clauses=[r for r in records if r['record_type']=='clause']
+              assert [r['source_order'] for r in blocks]==list(range(1,len(blocks)+1))
+              assert all(r['text'] and '\ufffd' not in r['text'] and r['record_type']==r['block_kind'] for r in blocks)
+              assert all(r[field] in (None,'') for r in blocks for field in code_fields)
+              assert hashlib.sha256('\n'.join(r['text'] for r in blocks).encode()).hexdigest()==source['source_text_sha256']
+              for r in blocks:
+                  assert r['block_id'] not in all_blocks
+                  all_blocks[r['block_id']]=r
+              all_clauses+=clauses
+              total+=len(blocks)
+          assert total==332 and len(ids)==23
+          assert len({r['clause_id'] for r in all_clauses})==len(all_clauses)
+          for r in all_clauses:
+              b=all_blocks[r['block_id']]
+              assert b['source_id']==r['source_id']
+              # JavaScript source offsets count UTF-16 code units, not Python codepoints.
+              raw=(b['corrected_text'] or b['text']).strip().encode('utf-16-le')
+              assert raw[2*r['start_offset']:2*r['end_offset']].decode('utf-16-le')==r['text']
+              if r['coding_review_status']=='suggested':
+                  assert all(r[field] in (None,'') for field in code_fields)
+              if r['coding_review_status']=='coded':
+                  assert r['coding_provenance'] in ('human_original','human_accepted','human_edited')
           book.close()
           PYCODE
           cmp RDMO_about_coding_review.xlsx site/data/language.xlsx
-          for file in site/app.js site/reading-layout.js site/language-table.js site/refinements.js site/canonical-workflow.js site/clause-coding.js; do node --check "$file"; done
+          for file in site/language-workbook.js site/app.js site/reading-layout.js site/language-table.js site/refinements.js site/canonical-workflow.js site/clause-coding.js; do node --check "$file"; done
           node --test site/tests/*.mjs
           if grep -R -qi --exclude='ai-disclosure.md' 'lorem ipsum' site/content; then echo 'Unexpected placeholder found'; exit 1; fi
           grep -qi 'Editorial placeholder' site/content/ai-disclosure.md

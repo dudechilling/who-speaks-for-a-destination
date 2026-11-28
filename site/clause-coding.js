@@ -5,6 +5,7 @@ const fields=['process_type','process','participants','voice','institutional_pri
 const headers=['clause_id','source_id','block_id','start_offset','end_offset','clause_text','block_fingerprint',...fields,'process_start','process_end','coding_provenance','coding_review_status','coding_review_note','boundary_provenance','boundary_review_status'];
 const sections={process_type:'Process types',voice:'Voice',institutional_priority:'Institutional priorities',represented_beneficiary:'Beneficiaries and social groups'};
 let catalog={},data=null,workspace=null,selected=null,candidate=null,enabled=false,notice='';
+let lens='process_type',lensFilter='';
 function parseBook(src){
  const out={};let section='';
  for(const line of src.split(/\r?\n/)){
@@ -38,12 +39,13 @@ function valid(r,b){
 function ensure(){
  if(!state.language)return null;
  if(data===state.language)return workspace;
- data=state.language;selected=null;candidate=null;notice='';
+ data=state.language;selected=null;candidate=null;notice='';lens='process_type';lensFilter='';
  const fileHash=hash(new Uint8Array(data.workbookBytes));
  // Preserve browser work against the preceding, identical source workbook.
- const key='rdmo-manual-clauses-v1:'+(fileHash==='155765-ef26b43d-2301171d'?'180426-bab46780-c70d2348':fileHash);
+ const key='rdmo-manual-clauses-v1:'+((fileHash==='155765-ef26b43d-2301171d'||fileHash==='586864-850ec393-61e5bf8b')?'180426-bab46780-c70d2348':fileHash);
  const imported=Object.create(null),changes=Object.create(null),invalid=[];
- const wb=XLSX.read(data.workbookBytes,{type:'array'});
+ const rawBook=XLSX.read(data.workbookBytes,{type:'array'});
+ const wb=window.LanguageWorkbook.unpack(XLSX,rawBook);
  if(wb.Sheets.Clauses)for(const row of XLSX.utils.sheet_to_json(wb.Sheets.Clauses,{defval:''})){
   const r=decode(row);if(!r.clause_id||!valid(r,blockFor(r))||Object.hasOwn(imported,r.clause_id))invalid.push(r.clause_id);else imported[r.clause_id]=r;
  }
@@ -81,16 +83,59 @@ function makeClause(){
  }
  candidate=null;getSelection()?.removeAllRanges();notice='';refresh(true);focusEditor();
 }
+const dimensions=[
+ ['represented_beneficiary','Represented beneficiaries','Beneficiaries and social groups','Beneficiaries'],
+ ['institutional_priority','Institutional priorities','Institutional priorities','Priorities'],
+ ['process_type','Processes','Process types','Processes'],
+ ['agency','Material actors','Beneficiaries and social groups','Actors']
+];
+const hues={material:'#479782',relational:'#a58bc5',verbal:'#ca9250',behavioural:'#7d97bf',mental:'#d081a5',existential:'#9aa55e',
+ tourism_industry:'#bd884d',rdmo:'#519888',residents_communities:'#7297c3',members:'#ac89bd',visitors_travellers:'#aa9d48',indigenous_peoples_nations:'#c47763',government:'#73838f',non_social:'#89965d',
+ destination_marketing:'#479782',economic_development:'#bc884b',industry_development:'#a58bc5',community_development:'#7297c3',environmental_stewardship:'#769954',indigenous_tourism:'#c47763',coordination_partnerships:'#ac89bd',
+ not_expressed:'#9a9f91',unclear:'#9a9f91',other:'#89928e'};
+const hue=k=>hues[k]||'#7f9285';
+function categories(r,k){
+ if(k==='agency')return [...new Set(r.participants.filter(p=>p.role==='actor'&&p.group).map(p=>p.group))];
+ return [...new Set((Array.isArray(r[k])?r[k]:[r[k]]).filter(Boolean))];
+}
+function ink(keys){
+ if(!keys.length)return '';
+ const cs=keys.map(k=>hue(k));
+ if(cs.length===1)return 'background-color:'+cs[0]+'55';
+ return 'background-image:linear-gradient(to bottom,'+cs.map((c,i)=>c+'55 '+100*i/cs.length+'% '+100*(i+1)/cs.length+'%').join(',')+')';
+}
 function blockMarkup(b,visible){
  const t=txt(b),start=t.indexOf(visible);if(start<0)return esc(visible);
  const end=start+visible.length,rs=all().filter(r=>r.block_id===b.id&&r.source_id===b.source&&!excluded(r)&&(enabled||coded(r)));
- const pts=[...new Set([start,end,...rs.flatMap(r=>[Math.max(start,Math.min(end,r.start_offset)),Math.max(start,Math.min(end,r.end_offset))])])].sort((a,b)=>a-b);
+ const limit=x=>Math.max(start,Math.min(end,x));
+ const endpoints=r=>[r.start_offset,r.end_offset,...(!enabled&&coded(r)&&lens==='process_type'&&Number.isInteger(r.process_start)&&Number.isInteger(r.process_end)?[r.start_offset+r.process_start,r.start_offset+r.process_end]:[])];
+ const pts=[...new Set([start,end,...rs.flatMap(r=>endpoints(r).map(limit))])].sort((a,b)=>a-b);
  let out='';
  for(let i=0;i<pts.length-1;i++){
-  const a=pts[i],z=pts[i+1],cover=rs.filter(r=>r.start_offset<=a&&r.end_offset>=z),pick=cover.find(r=>r.clause_id===selected),r=pick||cover.sort((x,y)=>(x.end_offset-x.start_offset)-(y.end_offset-y.start_offset))[0];
-  const words=esc(t.slice(a,z));out+=r?'<span role="button" tabindex="0" class="manual-annotation'+(suggested(r)?' manual-suggestion':'')+(pick?' manual-selected reading-highlight--'+esc(entry('Process types',r.process_type)?r.process_type:'other'):'')+'" data-manual-clause="'+esc(r.clause_id)+'" aria-pressed="'+!!pick+'">'+words+'</span>':words;
+  const a=pts[i],z=pts[i+1],cover=rs.filter(r=>r.start_offset<=a&&r.end_offset>=z),pick=cover.find(r=>r.clause_id===selected);
+  const matching=lensFilter?cover.filter(r=>categories(r,lens).includes(lensFilter)):cover;
+  const r=pick||matching.slice().sort((x,y)=>(x.end_offset-x.start_offset)-(y.end_offset-y.start_offset))[0]||cover.slice().sort((x,y)=>(x.end_offset-x.start_offset)-(y.end_offset-y.start_offset))[0];
+  let keys=[];
+  if(r&&!enabled&&coded(r)&&lens!=='original'){
+   const inProcess=lens!=='process_type'||(Number.isInteger(r.process_start)&&Number.isInteger(r.process_end)&&a>=r.start_offset+r.process_start&&z<=r.start_offset+r.process_end);
+   if(inProcess)keys=categories(r,lens).filter(k=>!lensFilter||k===lensFilter);
+  }
+  const style=ink(keys),words=esc(t.slice(a,z));
+  if(r&&(enabled||lens!=='original'||pick)){
+   const description=keys.map(k=>label(dimensions.find(d=>d[0]===lens)?.[2],k)).join(', ');
+   out+='<span role="button" tabindex="0" class="manual-annotation'+(suggested(r)?' manual-suggestion':'')+(pick?' manual-selected reading-highlight--'+esc(entry('Process types',r.process_type)?r.process_type:'other'):'')+(style?' lens-mark':'')+'" data-manual-clause="'+esc(r.clause_id)+'" aria-pressed="'+!!pick+'"'+(style?' style="'+esc(style)+'"':'')+(description?' title="'+esc(description)+'"':'')+'>'+words+'</span>';
+  }else out+=words;
  }
  return '<span class="manual-source-block" data-source-block="'+esc(b.id)+'" data-base-offset="'+start+'"'+(enabled?' tabindex="0" aria-label="Source block. Select text, or press Enter to choose a clause."':'')+'>'+out+'</span>';
+}
+function lensToolbar(){
+ const header=document.querySelector('.reading-language .reading-about>header');if(!header)return;
+ let bar=header.parentElement.querySelector('.manual-lens-toolbar');
+ if(enabled||!records().some(coded)){bar?.remove();return;}
+ if(!bar){bar=document.createElement('div');bar.className='manual-lens-toolbar';header.after(bar);}
+ const dim=dimensions.find(d=>d[0]===lens),countsFor=dim?counts(records(),lens):{};
+ bar.innerHTML='<div class="manual-lens-buttons" role="group" aria-label="Source annotation lens">'+[['process_type','Processes'],['institutional_priority','Priorities'],['represented_beneficiary','Beneficiaries'],['agency','Actors'],['original','Original']].map(([id,name])=>'<button type="button" data-manual-lens="'+id+'" aria-pressed="'+(lens===id)+'">'+name+'</button>').join('')+'</div>'+
+ (dim?'<div class="manual-lens-legend" aria-label="Colour legend">'+Object.keys(countsFor).map(k=>'<button type="button" data-manual-filter="'+esc(k)+'" data-manual-dimension="'+lens+'" aria-pressed="'+(lensFilter===k)+'"><i style="background:'+hue(k)+'"></i>'+esc(label(dim[2],k))+'</button>').join('')+(lensFilter?'<button type="button" data-manual-clear>Clear filter</button>':'')+'</div>':'');
 }
 function updateButtons(){document.querySelectorAll('[data-manual-action="use"]').forEach(b=>{b.disabled=!candidate;b.textContent=candidate?'Code selected text':'Select text to code';});}
 function capture(){
@@ -124,23 +169,41 @@ function editor(r){
  return '<div class="manual-editor manual-coding-form"><div class="manual-evidence"><div class="manual-editor-top"><label for="manual-evidence">Selected clause</label><div class="manual-editor-nav"><button type="button" data-manual-action="adjust">Adjust boundary</button><button type="button" data-manual-action="overview">All clauses</button><button type="button" class="manual-primary" data-manual-action="save">Save clause</button></div></div><textarea readonly id="manual-evidence" aria-label="Selected clause. Highlight words to assign the process or participants." rows="'+Math.min(3,Math.max(2,Math.ceil(r.clause_text.length/95)))+'">'+esc(r.clause_text)+'</textarea><p class="manual-status" role="status">'+esc(notice||'')+'</p></div><div class="manual-coding-fields">'+category('process_type',r)+category('voice',r)+'<div class="manual-field manual-wide"><label for="manual-process">Process</label>'+tip('Coding fields','process')+'<div class="manual-span-row"><input readonly id="manual-process" value="'+esc(r.process)+'" placeholder="Select process words in clause"><button type="button" data-manual-action="process">Use selected words</button></div>'+helpArea()+'</div>'+participantEditor(r)+multi('institutional_priority',r)+multi('represented_beneficiary',r)+'</div><div class="manual-coding-footer"><details class="manual-note"'+(r.coding_review_note?' open':'')+'><summary>Note (optional)</summary><label class="manual-note-label" for="manual-note">Coding note</label><textarea id="manual-note" rows="2" data-manual-field="coding_review_note">'+esc(r.coding_review_note)+'</textarea></details><div class="manual-actions"><button type="button" data-manual-action="delete">'+(suggested(r)?'Exclude suggestion':'Delete clause')+'</button></div></div></div>';
 }
 function readout(r){
- const parts=r.participants.map(p=>esc(label('Participant roles',p.role))+': '+esc(p.words||p.presence)).join('<br>');
- return '<div class="manual-editor"><button type="button" data-manual-action="overview">All clauses</button><blockquote>'+esc(r.clause_text)+'</blockquote><dl class="manual-read">'+fields.map(k=>'<dt>'+esc(label('Coding fields',k))+'</dt><dd>'+ (k==='participants'?parts:k==='process'?esc(r.process):Array.isArray(r[k])?r[k].map(x=>esc(label(sections[k],x))).join(', '):esc(label(sections[k],r[k])))+'</dd>').join('')+'</dl><p>'+esc(label('Coding provenance',r.coding_provenance))+'</p></div>';
+ const p=r.participants, t=r.clause_text, spans=[];
+ if(Number.isInteger(r.process_start)&&Number.isInteger(r.process_end)&&r.process_start>=0&&r.process_end<=t.length&&r.process_start<r.process_end)
+   spans.push({start:r.process_start,end:r.process_end,title:'Process · '+label('Process types',r.process_type),kind:'process'});
+ for(const item of p)if(item.presence==='explicit'&&Number.isInteger(item.start)&&Number.isInteger(item.end)&&item.start>=0&&item.end<=t.length&&item.start<item.end)
+   spans.push({start:item.start,end:item.end,title:label('Participant roles',item.role),kind:'participant'});
+ const points=[...new Set([0,t.length,...spans.flatMap(x=>[x.start,x.end])])].sort((a,b)=>a-b);
+ const marked=points.slice(0,-1).map((a,i)=>{const z=points[i+1],matches=spans.filter(x=>x.start<=a&&x.end>=z);return matches.length?'<mark class="clause-evidence '+(matches.some(x=>x.kind==='process')?'evidence-process':'evidence-participant')+'" title="'+esc(matches.map(x=>x.title).join(' · '))+'">'+esc(t.slice(a,z))+'</mark>':esc(t.slice(a,z));}).join('');
+ const chips=(k,s)=>r[k].length?r[k].map(x=>'<span class="analysis-chip" style="--analysis-colour:'+hue(x)+'">'+esc(label(s,x))+'</span>').join(''):'<span>Not coded</span>';
+ const parts=p.map(x=>'<div class="participant-evidence"><b>'+esc(label('Participant roles',x.role))+'</b><span>'+esc(x.words||x.presence)+(x.presence==='explicit'?'':' · '+esc(x.presence))+(x.group?' · '+esc(label('Beneficiaries and social groups',x.group)):'')+'</span></div>').join('');
+ return '<div class="manual-editor manual-reading-detail"><button type="button" data-manual-action="overview">All clauses</button><blockquote>'+marked+'</blockquote><div class="clause-span-legend"><span><i class="evidence-process"></i>Process</span><span><i class="evidence-participant"></i>Explicit participant</span></div>'+
+ '<section class="analysis-dimension"><h3>Represented beneficiary</h3><div class="analysis-chips">'+chips('represented_beneficiary','Beneficiaries and social groups')+'</div></section>'+
+ '<section class="analysis-dimension"><h3>Institutional priority</h3><div class="analysis-chips">'+chips('institutional_priority','Institutional priorities')+'</div></section>'+
+ '<dl class="manual-read"><dt>Process type</dt><dd><span class="analysis-chip" style="--analysis-colour:'+hue(r.process_type)+'">'+esc(label('Process types',r.process_type))+'</span></dd><dt>Process</dt><dd>'+esc(r.process)+'</dd><dt>Voice</dt><dd>'+esc(label('Voice',r.voice))+'</dd></dl>'+
+ '<section class="analysis-dimension"><h3>Participants</h3>'+parts+'</section><p class="manual-provenance">'+esc(label('Coding provenance',r.coding_provenance))+'</p>'+(r.coding_review_note?'<p>'+esc(r.coding_review_note)+'</p>':'')+'</div>';
 }
 function counts(rs,k){
- const m=Object.create(null);for(const r of rs.filter(coded)){
-  const vs=k==='agency'?r.participants.filter(p=>p.role==='actor'&&p.group).map(p=>p.group):Array.isArray(r[k])?r[k]:[r[k]];
-  for(const v of new Set(vs.filter(Boolean)))m[v]=(m[v]||0)+1;
- }return m;
-}function overview(){
+ const m=Object.create(null);for(const r of rs.filter(coded))for(const v of categories(r,k))m[v]=(m[v]||0)+1;
+ return m;
+}
+function overview(){
  const rs=records(),done=rs.filter(coded);
  if(!enabled&&!done.length)return '<p class="lm-empty">Not coded yet. Clause analysis will appear after researcher coding.</p>';
  let out=enabled?'<p>Click a suggested clause in the About page or the list below to start coding. Adjust its boundary if needed, or select your own text.</p><button type="button" class="manual-primary" data-manual-action="use" '+(candidate?'':'disabled')+'>Select text to code</button><p class="manual-status" role="status">'+esc(notice)+'</p>':'';
  out+='<p class="manual-count">'+done.length+' coded clause'+(done.length===1?'':'s')+(enabled?' · '+rs.filter(suggested).length+' suggested · '+rs.filter(r=>!coded(r)&&!suggested(r)).length+' drafts':'')+'</p>';
- if(!enabled)for(const [k,title,s] of [['process_type','Processes','Process types'],['institutional_priority','Priorities','Institutional priorities'],['represented_beneficiary','Beneficiaries','Beneficiaries and social groups'],['agency','Material Actors','Beneficiaries and social groups']]){
-  const m=counts(done,k);if(Object.keys(m).length)out+='<h3>'+title+'</h3><dl class="manual-counts">'+Object.entries(m).map(([v,n])=>'<dt>'+esc(label(s,v))+'</dt><dd>'+n+'</dd>').join('')+'</dl>';
+ if(!enabled){
+  out+='<p class="analysis-note">Reviewed clauses only. Choose a category to locate its clauses in the source.</p>';
+  for(const [k,title,s] of dimensions){
+   const m=counts(done,k),keys=Object.keys(m).sort((a,b)=>m[b]-m[a]||label(s,a).localeCompare(label(s,b)));
+   if(!keys.length)continue;
+   out+='<section class="analysis-dimension"><h3>'+title+'</h3><div class="analysis-bars">'+keys.map(v=>'<button type="button" class="analysis-bar" data-manual-filter="'+esc(v)+'" data-manual-dimension="'+k+'" aria-pressed="'+(lens===k&&lensFilter===v)+'" aria-label="'+esc(label(s,v)+': '+m[v]+' of '+done.length+' coded clauses')+'"><span>'+esc(label(s,v))+'</span><b>'+m[v]+' / '+done.length+'</b><span class="analysis-track"><span style="width:'+100*m[v]/done.length+'%;background:'+hue(v)+'"></span></span></button>').join('')+'</div>'+(k==='institutional_priority'||k==='represented_beneficiary'?'<p class="analysis-note">A clause may have more than one category.</p>':'')+'</section>';
+  }
+  const provenance=Object.entries(done.reduce((m,r)=>(m[r.coding_provenance]=(m[r.coding_provenance]||0)+1,m),{}));
+  out+='<p class="manual-provenance">'+provenance.map(([k,n])=>esc(label('Coding provenance',k))+': '+n).join(' · ')+'</p>';
  }
- const visible=enabled?rs:done;
+ const visible=enabled?rs:lensFilter?done.filter(r=>categories(r,lens).includes(lensFilter)):done;
  return out+(visible.length?'<h3>'+ (enabled?'Clauses to review':'Coded clauses')+'</h3><div class="manual-clause-list">'+visible.map(r=>'<button type="button" data-manual-open="'+esc(r.clause_id)+'"><span>'+esc(r.clause_text)+'</span><small>'+esc(coded(r)?label('Process types',r.process_type):suggested(r)?'Suggested · uncoded':'Draft')+'</small></button>').join('')+'</div>':'');
 }
 function annotations(){const r=current();return r?(enabled?editor(r):readout(r)):overview();}
@@ -149,7 +212,7 @@ function refresh(left=false){
  const y=body.scrollTop;body.innerHTML=annotations();body.scrollTop=y;
  const h=panel.querySelector('header>span');if(h)h.textContent=enabled?'Coding mode':current()?'Selected clause':'Overview';
  if(left){const l=document.querySelector('.reading-language .reading-about .reading-scroll');if(l){const top=l.scrollTop;const rec=readingRecords(state.region,state.year);l.innerHTML=readingHighlightRows(rec.clauses,null,false);l.scrollTop=top;}}
- updateButtons();
+ lensToolbar();updateButtons();
 }
 function focusEditor(){
  const panel=document.querySelector('.reading-annotations');const body=panel?.querySelector('.reading-scroll');if(body)body.scrollTop=0;
@@ -213,6 +276,14 @@ document.addEventListener('keyup',capture);
 document.addEventListener('click',event=>{
  const t=event.target.closest('button,[data-manual-clause]');if(!t)return;
  const action=t.dataset.manualAction,open=t.dataset.manualOpen||t.dataset.manualClause;
+ if(t.dataset.manualLens||t.dataset.manualFilter||t.hasAttribute('data-manual-clear')){
+  event.preventDefault();event.stopImmediatePropagation();
+  const prev=lens,filter=lensFilter;selected=null;
+  if(t.dataset.manualLens){lens=t.dataset.manualLens;lensFilter='';}
+  else if(t.hasAttribute('data-manual-clear'))lensFilter='';
+  else{lens=t.dataset.manualDimension;lensFilter=prev===lens&&filter===t.dataset.manualFilter?'':t.dataset.manualFilter;}
+  refresh(true);const target=[...document.querySelectorAll('[data-manual-lens],[data-manual-filter]')].find(b=>t.dataset.manualLens?b.dataset.manualLens===lens:b.dataset.manualFilter===lensFilter&&b.dataset.manualDimension===lens);target?.focus({preventScroll:true});return;
+ }
  if(open){if(t.dataset.manualClause&&getSelection()?.toString()&&candidate)return;event.preventDefault();event.stopImmediatePropagation();selected=open;candidate=null;getSelection()?.removeAllRanges();notice='';refresh(true);focusEditor();return;}
  if(t.dataset.manualHelp){
   event.preventDefault();const field=t.closest('.manual-field'),area=field?.querySelector('.manual-tip');if(!area)return;
@@ -304,7 +375,7 @@ const oldRender=render;let lastKey='';
 render=async function manualRender(){
  await ready;if(state.language)ensure();
  const key=state.route+':'+state.region+':'+state.year+':'+state.languageMode;
- if(key!==lastKey){selected=null;candidate=null;lastKey=key;}
+ if(key!==lastKey){selected=null;candidate=null;lensFilter='';lastKey=key;}
  await oldRender();
  if(state.route==='language'&&state.languageMode==='analysis'&&state.language?.clauses.some(b=>b.source_only)){
   const header=document.querySelector('.reading-language .reading-about>header');

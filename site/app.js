@@ -27,7 +27,7 @@ function md(source){let out='',buffer=[];const flush=()=>{if(buffer.length){out+
 function credit(id){return DB.credits.find(x=>x.id===id)||{}} function imageFor(id){const a=credit(id);return a.public_url||asset('assets/images/'+(a.filename||'terrain.svg'))} function creditLabel(id){const a=credit(id);return '<span class="slide-credit">'+(a.link?'<a target="_blank" rel="noopener noreferrer" href="'+esc(a.link)+'">'+esc(a.credit)+' ↗</a>':esc(a.credit||'Image source pending'))+'</span>'}
 function rows(sheet,headerRow){const raw=XLSX.utils.sheet_to_json(sheet,{header:1,defval:''});const h=(raw[headerRow]||[]).map(x=>String(x).trim());return raw.slice(headerRow+1).filter(r=>r.some(x=>String(x).trim())).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]??''])))}
 function parseLanguage(ab,name='language.xlsx'){
- const wb=XLSX.read(ab,{type:'array'}), index=wb.Sheets.Index, docs=[], clauses=[];
+ const rawBook=XLSX.read(ab,{type:'array'}), wb=window.LanguageWorkbook?.unpack(XLSX,rawBook)||rawBook, index=wb.Sheets.Index, docs=[], clauses=[];
  if(index)for(const r of rows(index,1)){
    if(!r.source_id||!r.worksheet)continue;
    const date=String(r.capture_timestamp||r.capture_or_retrieval_date||'');

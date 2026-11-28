@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const ctx={window:{},console,TextDecoder,TextEncoder,Uint8Array,ArrayBuffer,Buffer,setTimeout,clearTimeout};vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(new URL('../vendor/xlsx.full.min.js',import.meta.url),'utf8'),ctx);
+vm.runInContext(fs.readFileSync(new URL('../language-workbook.js',import.meta.url),'utf8'),ctx);
 const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 vm.runInContext(app.slice(0,app.indexOf('function activeData')),ctx);
 const {parseLanguage,parseGovernance}=ctx.window.AtlasParse;

@@ -145,7 +145,8 @@
  }
  function reviewedWorkbook(){
    if(!state.language?.workbookBytes)throw Error('The canonical language workbook is not loaded.');
-   const wb=XLSX.read(state.language.workbookBytes,{type:'array',cellStyles:true});
+   const rawBook=XLSX.read(state.language.workbookBytes,{type:'array',cellStyles:true});
+   const wb=window.LanguageWorkbook.unpack(XLSX,rawBook);
    const existing=new Map(workbookRows().map(r=>[r.row_id,r]));
    let changed=0;
    for(const name of wb.SheetNames){
@@ -200,7 +201,8 @@
    try{
      const {wb,changed}=reviewedWorkbook();
       window.ClauseCoding?.writeToWorkbook(wb);
-     const bytes=XLSX.write(wb,{type:'array',bookType:'xlsx',cellStyles:true,compression:true});
+     const output=wb.Sheets.Index&&wb.Sheets['Source Inventory']?window.LanguageWorkbook.pack(XLSX,wb,await getText('content/home/codebook.md')):wb;
+     const bytes=XLSX.write(output,{type:'array',bookType:'xlsx',cellStyles:true,compression:true});
      download('RDMO_about_coding_review.xlsx',bytes,
        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
      state.adjudicatorNotice='Excel export started ('+changed+

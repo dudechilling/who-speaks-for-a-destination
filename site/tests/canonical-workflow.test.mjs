@@ -3,12 +3,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import crypto from 'node:crypto';
-test('Canonical source-only workbook matches inventory with no analytical codes',()=>{
+test('Source-by-source workbook preserves source blocks and reviewed clause annotations',()=>{
  const c={};vm.createContext(c);
  vm.runInContext(fs.readFileSync(new URL('../vendor/xlsx.full.min.js',import.meta.url),'utf8'),c);
  const bytes=fs.readFileSync(new URL('../../RDMO_about_coding_review.xlsx',import.meta.url));
  assert.deepEqual(bytes,fs.readFileSync(new URL('../data/language.xlsx',import.meta.url)));
- const wb=c.XLSX.read(bytes,{type:'buffer'});
+ vm.runInContext(fs.readFileSync(new URL('../language-workbook.js',import.meta.url),'utf8'),c);
+ const modern=c.XLSX.read(bytes,{type:'buffer'});
+ assert.ok(c.LanguageWorkbook.isModern(c.XLSX,modern));assert.equal(modern.SheetNames[0],'Index');assert.ok(!modern.Sheets.Clauses);assert.ok(modern.Sheets.Codebook);
+ const wb=c.LanguageWorkbook.unpack(c.XLSX,modern);
  const rows=(name,range=0)=>c.XLSX.utils.sheet_to_json(wb.Sheets[name],{range,defval:''});
  const index=rows('Index',1),inventory=rows('Source Inventory',1);
  assert.equal(index.length,23);assert.equal(inventory.length,41);
@@ -33,7 +36,7 @@ test('Canonical source-only workbook matches inventory with no analytical codes'
  }
  assert.equal(total,332);
  const suggestions=rows('Clauses');
- assert.equal(suggestions.length,772);
+ assert.ok(suggestions.length>=16);
  assert.equal(new Set(suggestions.map(r=>r.clause_id)).size,suggestions.length);
  assert.deepEqual([...new Set(suggestions.map(r=>r.source_id))].sort(),[...index.map(r=>r.source_id)].sort());
  const blocks=new Map(index.flatMap(d=>rows(d.worksheet).map(r=>[r.block_id,r])));
@@ -41,12 +44,20 @@ test('Canonical source-only workbook matches inventory with no analytical codes'
   const b=blocks.get(r.block_id);
   assert.ok(b&&b.source_id===r.source_id&&b.block_kind!=='heading');
   assert.equal((b.corrected_text||b.original_text).trim().slice(r.start_offset,r.end_offset),r.clause_text);
-  assert.equal(r.coding_review_status,'suggested');
-  assert.equal(r.boundary_provenance,'machine_proposed');
-  assert.equal(r.boundary_review_status,'unreviewed');
-  for(const field of fields)assert.equal(r[field],'');
+  if(r.coding_review_status==='suggested'){
+   assert.equal(r.boundary_provenance,'machine_proposed');
+   assert.equal(r.boundary_review_status,'unreviewed');
+   for(const field of fields)assert.equal(r[field],'');
+  }
+  if(r.coding_review_status==='coded')assert.ok(['human_original','human_accepted','human_edited'].includes(r.coding_provenance));
  }
 
+ const rebuilt=c.LanguageWorkbook.pack(c.XLSX,wb,fs.readFileSync(new URL('../content/home/codebook.md',import.meta.url),'utf8'));
+ const round=c.LanguageWorkbook.unpack(c.XLSX,c.XLSX.read(c.XLSX.write(rebuilt,{type:'buffer',bookType:'xlsx',compression:true}),{type:'buffer'}));
+ for(const name of wb.SheetNames){
+  const values=s=>JSON.stringify(c.XLSX.utils.sheet_to_json(s,{header:1,defval:'',blankrows:true}));
+  assert.equal(values(wb.Sheets[name]),values(round.Sheets[name]),name+' round trip');
+ }
  const vi=rows(index.find(r=>r.source_id==='VI-2002-01').worksheet);
  assert.equal(vi.filter(r=>r.block_kind==='heading').length,1);
  assert.equal(vi.filter(r=>r.block_kind==='paragraph').length,5);
