@@ -1,12 +1,12 @@
 ---
 title: Codebook
-version: '0.7'
+version: '0.8'
 status: Researcher review pending
 ---
 
 # Codebook
 
-*Version 0.7 — revised decision rules for researcher review. The six coding fields and category identifiers are unchanged. Existing annotations are not automatically recoded. The researcher will review the 2002 reference page before proceeding to contemporary pages.*
+*Version 0.8 — adds Destination / region as a represented beneficiary, distinct from residents, businesses and organizational members. The six coding fields remain unchanged. Existing annotations are preserved; review relevant beneficiary decisions and reconfirm page completion under the revised codebook.*
 
 The Language page of this mini-site compares the language used by B.C.'s five independent regional destination management organizations (RDMOs) to describe their work and the people they serve. The aim was to see whether their priorities shifted from economic and industry development toward community development, and whether their language placed more emphasis on residents over time.
 
@@ -27,7 +27,7 @@ The examples below illustrate the categories in a tourism context; they are not 
 | `participants` | Participants | Assign grammatical roles before interpreting social groups. Pronouns are explicit; select their source words and note the referent if useful. A location, source or time is normally circumstantial, not a participant. Example: “We support operators in the region” → We (Actor); operators (Goal); in the region (location, not coded as a participant). |
 | `voice` | Voice | Use the active/passive distinction where grammatically applicable. For this project, relational and existential clauses use Not applicable. Example: “The region is promoted by the RDMO” is passive; “We are an association” is not applicable. |
 | `institutional_priority` | Institutional priority | Code the stated objective or area of work, not all possible consequences. Add multiple priorities only when each has textual support. Example: “We attract visitors and increase their spending” expresses destination marketing and economic development across its processes. |
-| `represented_beneficiary` | Represented beneficiary | Identify a group explicitly presented as benefiting, or clearly recoverable as the beneficiary from nearby text. Do not infer a benefit merely from tourism growth, location, participation or organizational ownership. Example: “We provide grants to members” → organizational members; “We attract visitors to the region” does not by itself identify residents as beneficiaries. |
+| `represented_beneficiary` | Represented beneficiary | Identify a group or destination explicitly presented as benefiting, or clearly recoverable as the beneficiary from nearby text. Do not infer a benefit merely from tourism growth, location, participation or organizational ownership. Example: “We provide grants to members” → organizational members; “We attract visitors to the region” does not by itself identify residents as beneficiaries. |
 
 ## Process types
 
@@ -96,13 +96,14 @@ Use exact original words for explicit processes and participants. An explicit pr
 
 ## Beneficiaries and social groups
 
-These groups identify represented beneficiaries and material Actors in separate fields. A mentioned group, a grammatical participant or a place is not automatically a beneficiary. Code a beneficiary only if a benefit, support or service is explicitly directed to the group or the relationship is clearly established by immediate surrounding text. Use Not expressed when no beneficiary is identifiable; use Unclear when the wording expresses a benefit but its recipient remains ambiguous. Record a brief note when contextual recovery or competing interpretations matter. Select the most specific supported group; add multiple groups only if each has its own textual warrant. Do not infer actual economic or social outcomes from promotional claims.
+These categories identify represented beneficiaries and material Actors in separate fields. Destination / region is a beneficiary-only category for the place or destination brand, not a social group. Non-social Actor is an agency-only category. A mentioned group, a grammatical participant or a place is not automatically a beneficiary. Code a beneficiary only if a benefit, support or service is explicitly directed to the group or destination, or the relationship is clearly established by immediate surrounding text. Use Not expressed when no beneficiary is identifiable; use Unclear when the wording expresses a benefit but its recipient remains ambiguous. Record a brief note when contextual recovery or competing interpretations matter. Select the most specific supported group; add multiple groups only if each has its own textual warrant. Do not infer actual economic or social outcomes from promotional claims.
 
 | ID | Label | Tooltip |
 |---|---|---|
 | `tourism_industry` | Tourism businesses and operators | Tourism enterprises, operators or industry participants. Example: “We train tourism operators.” |
 | `members` | Organizational members | People or organizations identified through membership. Example: “Our members receive marketing support.” |
 | `residents_communities` | Residents and communities | Local people or communities represented as benefiting, not simply a named destination or region. Example: “Our programs benefit local residents.” |
+| `destination_region` | Destination / region | A geographical destination or destination brand represented as benefiting through an expressed improvement, protection, support or advantage. Example: “We strengthen the region’s competitiveness.” A place named only as the location or destination of tourism activity does not establish a beneficiary; “We attract visitors to the region” does not by itself warrant this code. Do not infer benefits for residents, businesses or members solely from benefits to a place. Beneficiary only. |
 | `visitors_travellers` | Visitors and travellers | Tourists, visitors or travellers. Example: “We improve the visitor experience.” |
 | `indigenous_peoples_nations` | Indigenous peoples and Nations | Indigenous peoples, communities or Nations. Example: “We provide support to First Nations communities.” |
 | `government` | Government | Governments or public-sector authorities. Example: “We provide municipalities with tourism data.” |

@@ -12,7 +12,7 @@
      '<p>Imports remain in this browser.');
  };
  readingHeader=function sharedLanguageHeader(){return originalReadingHeader(false);};
- // Codebook v0.6 is the sole authority for these six active coding fields.
+ // The current codebook is the sole authority for these six active coding fields.
  const fields=['process_type','process','participants','voice','institutional_priority','represented_beneficiary'];
 
  readingAnnotations=function selectedAnnotations(row){

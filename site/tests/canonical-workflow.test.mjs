@@ -53,6 +53,8 @@ test('Source-by-source workbook preserves source blocks and reviewed clause anno
  }
 
  const rebuilt=c.LanguageWorkbook.pack(c.XLSX,wb,fs.readFileSync(new URL('../content/home/codebook.md',import.meta.url),'utf8'));
+ const newCode=c.XLSX.utils.sheet_to_json(rebuilt.Sheets.Codebook).find(r=>r.code==='destination_region');
+ assert.equal(newCode.label,'Destination / region');assert.equal(newCode.section,'Beneficiaries and social groups');
  const round=c.LanguageWorkbook.unpack(c.XLSX,c.XLSX.read(c.XLSX.write(rebuilt,{type:'buffer',bookType:'xlsx',compression:true}),{type:'buffer'}));
  for(const name of wb.SheetNames){
   const values=s=>JSON.stringify(c.XLSX.utils.sheet_to_json(s,{header:1,defval:'',blankrows:true}));
