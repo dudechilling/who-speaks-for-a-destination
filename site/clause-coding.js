@@ -177,12 +177,14 @@ function readout(r){
  const points=[...new Set([0,t.length,...spans.flatMap(x=>[x.start,x.end])])].sort((a,b)=>a-b);
  const marked=points.slice(0,-1).map((a,i)=>{const z=points[i+1],matches=spans.filter(x=>x.start<=a&&x.end>=z);return matches.length?'<mark class="clause-evidence '+(matches.some(x=>x.kind==='process')?'evidence-process':'evidence-participant')+'" title="'+esc(matches.map(x=>x.title).join(' · '))+'">'+esc(t.slice(a,z))+'</mark>':esc(t.slice(a,z));}).join('');
  const chips=(k,s)=>r[k].length?r[k].map(x=>'<span class="analysis-chip" style="--analysis-colour:'+hue(x)+'">'+esc(label(s,x))+'</span>').join(''):'<span>Not coded</span>';
+ const overlapping=records().filter(x=>coded(x)&&x.clause_id!==r.clause_id&&x.block_id===r.block_id&&x.start_offset<r.end_offset&&x.end_offset>r.start_offset);
+ const related=overlapping.length?'<details class="analysis-related"><summary>Overlapping clauses ('+overlapping.length+')</summary>'+overlapping.map(x=>'<button type="button" data-manual-open="'+esc(x.clause_id)+'">'+esc(x.clause_text)+'</button>').join('')+'</details>':'';
  const parts=p.map(x=>'<div class="participant-evidence"><b>'+esc(label('Participant roles',x.role))+'</b><span>'+esc(x.words||x.presence)+(x.presence==='explicit'?'':' · '+esc(x.presence))+(x.group?' · '+esc(label('Beneficiaries and social groups',x.group)):'')+'</span></div>').join('');
- return '<div class="manual-editor manual-reading-detail"><button type="button" data-manual-action="overview">All clauses</button><blockquote>'+marked+'</blockquote><div class="clause-span-legend"><span><i class="evidence-process"></i>Process</span><span><i class="evidence-participant"></i>Explicit participant</span></div>'+
+ return '<div class="manual-editor manual-reading-detail"><button type="button" data-manual-action="overview">Overview</button><blockquote>'+marked+'</blockquote><div class="clause-span-legend"><span><i class="evidence-process"></i>Process</span><span><i class="evidence-participant"></i>Explicit participant</span></div>'+
  '<section class="analysis-dimension"><h3>Represented beneficiary</h3><div class="analysis-chips">'+chips('represented_beneficiary','Beneficiaries and social groups')+'</div></section>'+
  '<section class="analysis-dimension"><h3>Institutional priority</h3><div class="analysis-chips">'+chips('institutional_priority','Institutional priorities')+'</div></section>'+
  '<dl class="manual-read"><dt>Process type</dt><dd><span class="analysis-chip" style="--analysis-colour:'+hue(r.process_type)+'">'+esc(label('Process types',r.process_type))+'</span></dd><dt>Process</dt><dd>'+esc(r.process)+'</dd><dt>Voice</dt><dd>'+esc(label('Voice',r.voice))+'</dd></dl>'+
- '<section class="analysis-dimension"><h3>Participants</h3>'+parts+'</section><p class="manual-provenance">'+esc(label('Coding provenance',r.coding_provenance))+'</p>'+(r.coding_review_note?'<p>'+esc(r.coding_review_note)+'</p>':'')+'</div>';
+ '<section class="analysis-dimension"><h3>Participants</h3>'+parts+'</section><p class="manual-provenance">'+esc(label('Coding provenance',r.coding_provenance))+'</p>'+(r.coding_review_note?'<p>'+esc(r.coding_review_note)+'</p>':'')+related+'</div>';
 }
 function counts(rs,k){
  const m=Object.create(null);for(const r of rs.filter(coded))for(const v of categories(r,k))m[v]=(m[v]||0)+1;
@@ -190,21 +192,20 @@ function counts(rs,k){
 }
 function overview(){
  const rs=records(),done=rs.filter(coded);
- if(!enabled&&!done.length)return '<p class="lm-empty">Not coded yet. Clause analysis will appear after researcher coding.</p>';
- let out=enabled?'<p>Click a suggested clause in the About page or the list below to start coding. Adjust its boundary if needed, or select your own text.</p><button type="button" class="manual-primary" data-manual-action="use" '+(candidate?'':'disabled')+'>Select text to code</button><p class="manual-status" role="status">'+esc(notice)+'</p>':'';
- out+='<p class="manual-count">'+done.length+' coded clause'+(done.length===1?'':'s')+(enabled?' · '+rs.filter(suggested).length+' suggested · '+rs.filter(r=>!coded(r)&&!suggested(r)).length+' drafts':'')+'</p>';
- if(!enabled){
-  out+='<p class="analysis-note">Reviewed clauses only. Choose a category to locate its clauses in the source.</p>';
-  for(const [k,title,s] of dimensions){
-   const m=counts(done,k),keys=Object.keys(m).sort((a,b)=>m[b]-m[a]||label(s,a).localeCompare(label(s,b)));
-   if(!keys.length)continue;
-   out+='<section class="analysis-dimension"><h3>'+title+'</h3><div class="analysis-bars">'+keys.map(v=>'<button type="button" class="analysis-bar" data-manual-filter="'+esc(v)+'" data-manual-dimension="'+k+'" aria-pressed="'+(lens===k&&lensFilter===v)+'" aria-label="'+esc(label(s,v)+': '+m[v]+' of '+done.length+' coded clauses')+'"><span>'+esc(label(s,v))+'</span><b>'+m[v]+' / '+done.length+'</b><span class="analysis-track"><span style="width:'+100*m[v]/done.length+'%;background:'+hue(v)+'"></span></span></button>').join('')+'</div>'+(k==='institutional_priority'||k==='represented_beneficiary'?'<p class="analysis-note">A clause may have more than one category.</p>':'')+'</section>';
-  }
-  const provenance=Object.entries(done.reduce((m,r)=>(m[r.coding_provenance]=(m[r.coding_provenance]||0)+1,m),{}));
-  out+='<p class="manual-provenance">'+provenance.map(([k,n])=>esc(label('Coding provenance',k))+': '+n).join(' · ')+'</p>';
+ if(enabled){
+  const out='<p>Click a suggested clause in the About page or the list below to start coding. Adjust its boundary if needed, or select your own text.</p><button type="button" class="manual-primary" data-manual-action="use" '+(candidate?'':'disabled')+'>Select text to code</button><p class="manual-status" role="status">'+esc(notice)+'</p>'+
+   '<p class="manual-count">'+done.length+' coded clause'+(done.length===1?'':'s')+' · '+rs.filter(suggested).length+' suggested · '+rs.filter(r=>!coded(r)&&!suggested(r)).length+' drafts</p>';
+  return out+(rs.length?'<h3>Clauses to review</h3><div class="manual-clause-list">'+rs.map(r=>'<button type="button" data-manual-open="'+esc(r.clause_id)+'"><span>'+esc(r.clause_text)+'</span><small>'+esc(coded(r)?label('Process types',r.process_type):suggested(r)?'Suggested · uncoded':'Draft')+'</small></button>').join('')+'</div>':'');
  }
- const visible=enabled?rs:lensFilter?done.filter(r=>categories(r,lens).includes(lensFilter)):done;
- return out+(visible.length?'<h3>'+ (enabled?'Clauses to review':'Coded clauses')+'</h3><div class="manual-clause-list">'+visible.map(r=>'<button type="button" data-manual-open="'+esc(r.clause_id)+'"><span>'+esc(r.clause_text)+'</span><small>'+esc(coded(r)?label('Process types',r.process_type):suggested(r)?'Suggested · uncoded':'Draft')+'</small></button>').join('')+'</div>':'');
+ if(!done.length)return '<p class="lm-empty">Not coded yet. Clause analysis will appear after researcher coding.</p>';
+ let out='<div class="analysis-overview">';
+ for(const [k,title,s] of dimensions){
+  const m=counts(done,k),keys=Object.keys(m).sort((a,b)=>m[b]-m[a]||label(s,a).localeCompare(label(s,b)));
+  if(!keys.length)continue;
+  out+='<section class="analysis-dimension"><h3>'+title+'</h3><div class="analysis-bars">'+keys.map(v=>'<button type="button" class="analysis-bar" data-manual-filter="'+esc(v)+'" data-manual-dimension="'+k+'" aria-pressed="'+(lens===k&&lensFilter===v)+'" aria-label="'+esc(label(s,v)+': '+m[v]+' of '+done.length+' coded clauses')+'"><span>'+esc(label(s,v))+'</span><b>'+m[v]+' / '+done.length+'</b><span class="analysis-track"><span style="width:'+100*m[v]/done.length+'%;background:'+hue(v)+'"></span></span></button>').join('')+'</div></section>';
+ }
+ const provenance=Object.entries(done.reduce((m,r)=>(m[r.coding_provenance]=(m[r.coding_provenance]||0)+1,m),{}));
+ return out+'<footer class="analysis-footer"><p>Reviewed clauses only. Priorities and beneficiaries may have multiple codes per clause. Select a category to highlight its clauses.</p><p class="manual-provenance">'+provenance.map(([k,n])=>esc(label('Coding provenance',k))+': '+n).join(' · ')+'</p></footer></div>';
 }
 function annotations(){const r=current();return r?(enabled?editor(r):readout(r)):overview();}
 function refresh(left=false){

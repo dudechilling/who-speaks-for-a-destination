@@ -21,6 +21,10 @@ const out=process.env.CLAUSE_QA_DIR||'/tmp';
  await p.goto(base+'/#language');await check('.reading-language .reading-flow');
  await p.locator('[data-region="island"]').first().click();await p.locator('[data-year="2002"]').first().click();await check('[data-source-block]');
  await p.locator('.analysis-bar').first().waitFor();
+ assert.equal(await p.locator('.analysis-overview .manual-count').count(),0);
+ assert.equal(await p.locator('.reading-annotations .manual-clause-list').count(),0);
+ assert.equal(await p.locator('.analysis-overview h3').first().innerText(),'Represented beneficiaries');
+ assert.match(await p.locator('.analysis-bar').first().innerText(),/6\s*\/\s*16/);
  assert.match(await p.locator('.reading-annotations').innerText(),/Represented beneficiaries/);
  assert.match(await p.locator('.reading-annotations').innerText(),/Institutional priorities/);
  await p.locator('[data-manual-lens="represented_beneficiary"]').click();
@@ -34,6 +38,7 @@ const out=process.env.CLAUSE_QA_DIR||'/tmp';
  assert.match(await p.locator('.reading-annotations').innerText(),/Not coded yet/);
  assert.equal(await p.locator('[data-manual-clause]').count(),0);
  await p.locator('.reading-workbook-details summary').click();await p.locator('[data-manual-mode]').click();await check('.manual-use');
+ assert.ok(await p.locator('.reading-annotations .manual-clause-list').count()>0);
  // All suggested boundaries are uncoded. Exercise one with test-only coding.
  assert.ok(await p.locator('.manual-suggestion').count()>0);
  await p.locator('.manual-suggestion').first().click();
