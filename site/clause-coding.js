@@ -264,14 +264,26 @@ function writeToWorkbook(wb){
 }
 function tables(){
  const years=regionYears(),rs=all().filter(r=>blockFor(r)?.region===state.region&&coded(r));
- if(!rs.length)return null;
- const dims=[['institutional_priority','Priorities','Institutional priorities'],['represented_beneficiary','Beneficiaries','Beneficiaries and social groups'],['agency','Material Actors','Beneficiaries and social groups']];
- return '<p>Frequency counts from saved clauses. Uncoded years remain blank.</p>'+dims.map(([k,title,s])=>{
-  const group=Object.values(catalog[s]||{}).filter(e=>rs.some(r=>counts([r],k)[e.id]));
-  if(!group.length)return '';
-  return '<h3>'+title+'</h3><div class="lm-table-scroll"><table class="lm-table lm-table--regional"><thead><tr><th>Category</th>'+years.map(y=>'<th scope="col">'+y+'</th>').join('')+'</tr></thead><tbody>'+group.map(e=>'<tr><th scope="row">'+esc(e.label)+'</th>'+years.map(y=>{const yr=rs.filter(r=>blockFor(r)?.year===y);return '<td>'+(yr.length?(counts(yr,k)[e.id]||0):'—')+'</td>';}).join('')+'</tr>').join('')+'</tbody></table></div>';
- }).join('');
-}document.addEventListener('selectionchange',capture);
+ const byYear=new Map(years.map(y=>[y,rs.filter(r=>blockFor(r)?.year===y)]));
+ const cols='<colgroup><col class="lm-theme-column">'+years.map(()=>'<col class="lm-year-column">').join('')+'</colgroup>';
+ const head='<thead><tr><th scope="col">Category</th>'+years.map(y=>'<th scope="col"><span class="comparison-year">'+y+'</span><small class="comparison-sample">'+(byYear.get(y).length?byYear.get(y).length+' reviewed':'Not coded')+'</small></th>').join('')+'</tr></thead>';
+ let body='';
+ for(const [k,title,section] of dimensions){
+  const totals=counts(rs,k),group=Object.values(catalog[section]||{}).filter(e=>totals[e.id]);
+  if(!group.length)continue;
+  const annual=new Map(years.map(y=>[y,counts(byYear.get(y),k)]));
+  body+='<tbody class="comparison-group"><tr class="comparison-section"><th scope="rowgroup" colspan="'+(years.length+1)+'">'+esc(title)+'</th></tr>'+
+   group.map(e=>'<tr><th scope="row"><span class="comparison-category"><i aria-hidden="true" style="background:'+hue(e.id)+'"></i><span>'+esc(e.label)+'</span></span></th>'+years.map(y=>{
+    const n=byYear.get(y).length;
+    if(!n)return '<td class="comparison-missing"><span aria-label="Not coded">—</span></td>';
+    const value=annual.get(y)[e.id]||0,pct=100*value/n;
+    return '<td class="comparison-value" title="'+esc(e.label+': '+value+' of '+n+' reviewed clauses ('+Math.round(pct)+'%)')+'"><div class="comparison-number"><b>'+value+'</b><span>'+Math.round(pct)+'%</span></div><div class="comparison-track" aria-hidden="true"><span style="width:'+pct+'%;background:'+hue(e.id)+'"></span></div></td>';
+   }).join('')+'</tr>').join('')+'</tbody>';
+ }
+ if(!body)body='<tbody><tr><td colspan="'+(years.length+1)+'" class="comparison-empty">Not coded yet. Reviewed clauses will appear here.</td></tr></tbody>';
+ return '<div class="lm-table-scroll comparison-scroll" tabindex="0" role="region" aria-label="Language comparison, scroll to see all categories and years"><table class="lm-table lm-table--regional comparison-table" style="--comparison-min:'+Math.max(340,210+years.length*112)+'px"><caption class="comparison-sr">Counts and share of reviewed clauses by capture year</caption>'+cols+head+body+'</table><p class="comparison-note">Count and share of reviewed clauses. Beneficiaries and priorities can overlap. — = not coded; 0 = no occurrence among reviewed clauses.</p></div>';
+}
+document.addEventListener('selectionchange',capture);
 document.addEventListener('mouseup',capture);
 document.addEventListener('keyup',capture);
 document.addEventListener('click',event=>{
@@ -382,7 +394,7 @@ render=async function manualRender(){
   const header=document.querySelector('.reading-language .reading-about>header');
   if(enabled&&header){const b=document.createElement('button');b.type='button';b.className='manual-use';b.dataset.manualAction='use';b.textContent='Select text to code';b.disabled=true;header.append(b);}
   refresh(false);
-  const table=document.querySelector('.lm-table-view .lm-surface-body');const content=tables();if(table&&content)table.innerHTML=content;
+  const table=document.querySelector('.lm-table-view .lm-surface-body');if(table){table.classList.add('comparison-body');table.innerHTML=tables();}
  }
 };
 window.ClauseCoding={parseBook,blockMarkup,writeToWorkbook,reportError:status};

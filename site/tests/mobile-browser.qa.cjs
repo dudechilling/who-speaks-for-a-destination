@@ -107,11 +107,17 @@ async function check(page,size,route){
      assert.match(await page.locator('.reading-annotations').innerText(),/Not coded yet|coded clauses?/);
      assert.equal(await page.locator('.reading-source-picker').count(),0);
      await page.locator('[data-language-view="table"]').click();
-     const scroll=page.locator('.lm-table-scroll');
+     const scroll=page.locator('.comparison-scroll');
+     await page.locator('.comparison-table').waitFor();
+     assert.equal(await page.locator('.comparison-section').count(),4);
      await scroll.first().waitFor();
      const tables=await scroll.evaluateAll(nodes=>nodes.map(n=>[n.clientWidth,n.scrollWidth,getComputedStyle(n).overflowX]));
      assert.ok(tables.length>0&&tables.every(table=>table[1]>=table[0]&&table[2]==='auto'),'Language tables have no local horizontal scroll');
      await page.screenshot({path:path.join(screenshots,'390-language-table.png')});
+     await scroll.evaluate(n=>{n.scrollLeft=n.scrollWidth;});
+     assert.ok(await scroll.evaluate(n=>n.scrollLeft>0),'Year columns must scroll on a phone');
+     await page.locator('.comparison-note').scrollIntoViewIfNeeded();
+     assert.ok(await page.locator('.comparison-note').evaluate(n=>{const r=n.getBoundingClientRect(),v=document.querySelector('#view').getBoundingClientRect();return r.bottom<=v.bottom+2&&r.top>=v.top-2;}),'Last comparison content must be reachable');
    }
    await ctx.close();
   }
