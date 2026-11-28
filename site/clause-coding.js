@@ -98,17 +98,36 @@ function categories(r,k){
  if(k==='agency')return [...new Set(r.participants.filter(p=>p.role==='actor'&&p.group).map(p=>p.group))];
  return [...new Set((Array.isArray(r[k])?r[k]:[r[k]]).filter(Boolean))];
 }
-function ink(keys){
- if(!keys.length)return '';
- const cs=keys.map(k=>hue(k));
+function ink(keys){return colourInk(keys.map(hue));}
+function colourInk(cs){
+ if(!cs.length)return '';
  if(cs.length===1)return 'background-color:'+cs[0]+'55';
  return 'background-image:linear-gradient(to bottom,'+cs.map((c,i)=>c+'55 '+100*i/cs.length+'% '+100*(i+1)/cs.length+'%').join(',')+')';
+}
+// Reuse the stored grammatical spans; never infer a role from neighbouring words.
+const participantHues={actor:'#589e83',goal:'#d3a05d',recipient:'#6c9dc6',client:'#c78380',
+ carrier:'#589e83',attribute:'#d3a05d',token:'#589e83',value:'#d3a05d',
+ senser:'#589e83',phenomenon:'#d3a05d',sayer:'#589e83',receiver:'#6c9dc6',verbiage:'#d3a05d',target:'#c78380',
+ behaver:'#589e83',behaviour:'#d3a05d',existent:'#589e83',scope:'#d3a05d',range:'#d3a05d'};
+const roleHue=role=>participantHues[role]||'#829a88';
+function grammaticalSpans(r){
+ const spans=[],t=r.clause_text;
+ const add=(start,end,title,colour,kind)=>{
+  if(Number.isInteger(start)&&Number.isInteger(end)&&start>=0&&end<=t.length&&start<end)
+   spans.push({start:r.start_offset+start,end:r.start_offset+end,title,colour,kind});
+ };
+ add(r.process_start,r.process_end,'Process · '+label('Process types',r.process_type),hue(r.process_type),'process');
+ for(const item of r.participants)if(item.presence==='explicit')
+  add(item.start,item.end,label('Participant roles',item.role),roleHue(item.role),'participant');
+ return spans;
 }
 function blockMarkup(b,visible){
  const t=txt(b),start=t.indexOf(visible);if(start<0)return esc(visible);
  const end=start+visible.length,rs=all().filter(r=>r.block_id===b.id&&r.source_id===b.source&&!excluded(r)&&(enabled||coded(r)));
  const limit=x=>Math.max(start,Math.min(end,x));
- const endpoints=r=>[r.start_offset,r.end_offset,...(!enabled&&coded(r)&&lens==='process_type'&&Number.isInteger(r.process_start)&&Number.isInteger(r.process_end)?[r.start_offset+r.process_start,r.start_offset+r.process_end]:[])];
+ const selectedRecord=!enabled?rs.find(r=>r.clause_id===selected&&coded(r)):null;
+ const grammar=selectedRecord?grammaticalSpans(selectedRecord):[];
+ const endpoints=r=>[r.start_offset,r.end_offset,...(!enabled&&coded(r)&&lens==='process_type'&&Number.isInteger(r.process_start)&&Number.isInteger(r.process_end)?[r.start_offset+r.process_start,r.start_offset+r.process_end]:[]),...(r===selectedRecord?grammar.flatMap(x=>[x.start,x.end]):[])];
  const pts=[...new Set([start,end,...rs.flatMap(r=>endpoints(r).map(limit))])].sort((a,b)=>a-b);
  let out='';
  for(let i=0;i<pts.length-1;i++){
@@ -116,14 +135,16 @@ function blockMarkup(b,visible){
   const matching=lensFilter?cover.filter(r=>categories(r,lens).includes(lensFilter)):cover;
   const r=pick||matching.slice().sort((x,y)=>(x.end_offset-x.start_offset)-(y.end_offset-y.start_offset))[0]||cover.slice().sort((x,y)=>(x.end_offset-x.start_offset)-(y.end_offset-y.start_offset))[0];
   let keys=[];
-  if(r&&!enabled&&coded(r)&&lens!=='original'){
+  if(r&&!enabled&&!selected&&coded(r)&&lens!=='original'){
    const inProcess=lens!=='process_type'||(Number.isInteger(r.process_start)&&Number.isInteger(r.process_end)&&a>=r.start_offset+r.process_start&&z<=r.start_offset+r.process_end);
    if(inProcess)keys=categories(r,lens).filter(k=>!lensFilter||k===lensFilter);
   }
-  const style=ink(keys),words=esc(t.slice(a,z));
-  if(r&&(enabled||lens!=='original'||pick)){
-   const description=keys.map(k=>label(dimensions.find(d=>d[0]===lens)?.[2],k)).join(', ');
-   out+='<span role="button" tabindex="0" class="manual-annotation'+(suggested(r)?' manual-suggestion':'')+(pick?' manual-selected reading-highlight--'+esc(entry('Process types',r.process_type)?r.process_type:'other'):'')+(style?' lens-mark':'')+'" data-manual-clause="'+esc(r.clause_id)+'" aria-pressed="'+!!pick+'"'+(style?' style="'+esc(style)+'"':'')+(description?' title="'+esc(description)+'"':'')+'>'+words+'</span>';
+  const selectedReading=!!pick&&!enabled,marks=selectedReading?grammar.filter(x=>x.start<=a&&x.end>=z):[];
+  const style=selectedReading?colourInk([...new Set(marks.map(m=>m.colour))]):ink(keys),words=esc(t.slice(a,z));
+  if(r&&(enabled||lens!=='original'||pick||selected)){
+   const description=selectedReading?marks.map(m=>m.title).join(' · '):keys.map(k=>label(dimensions.find(d=>d[0]===lens)?.[2],k)).join(', ');
+   const selection=pick?(enabled?' manual-selected reading-highlight--'+esc(entry('Process types',r.process_type)?r.process_type:'other'):' manual-selected selected-grammar'+(marks.length?' grammar-mark':' grammar-context')):'';
+   out+='<span role="button" tabindex="0" class="manual-annotation'+(suggested(r)?' manual-suggestion':'')+selection+(style&&!selectedReading?' lens-mark':'')+'" data-manual-clause="'+esc(r.clause_id)+'" aria-pressed="'+!!pick+'"'+(style?' style="'+esc(style)+'"':'')+(description?' title="'+esc(description)+'" aria-label="'+esc(t.slice(a,z)+' · '+description)+'"':'')+(marks.length?' data-grammar="'+esc(marks.map(m=>m.kind).join(' '))+'"':'')+'>'+words+'</span>';
   }else out+=words;
  }
  return '<span class="manual-source-block" data-source-block="'+esc(b.id)+'" data-base-offset="'+start+'"'+(enabled?' tabindex="0" aria-label="Source block. Select text, or press Enter to choose a clause."':'')+'>'+out+'</span>';
@@ -133,9 +154,10 @@ function lensToolbar(){
  let bar=header.parentElement.querySelector('.manual-lens-toolbar');
  if(enabled||!records().some(coded)){bar?.remove();return;}
  if(!bar){bar=document.createElement('div');bar.className='manual-lens-toolbar';header.after(bar);}
- const dim=dimensions.find(d=>d[0]===lens),countsFor=dim?counts(records(),lens):{};
+ const r=current(),dim=dimensions.find(d=>d[0]===lens),countsFor=dim?counts(records(),lens):{};
+ const selectedLegend=r?Array.from(new Map(grammaticalSpans(r).map(x=>[x.title,x])).values()):[];
  bar.innerHTML='<div class="manual-lens-buttons" role="group" aria-label="Source annotation lens">'+[['process_type','Processes'],['institutional_priority','Priorities'],['represented_beneficiary','Beneficiaries'],['agency','Actors'],['original','Original']].map(([id,name])=>'<button type="button" data-manual-lens="'+id+'" aria-pressed="'+(lens===id)+'">'+name+'</button>').join('')+'</div>'+
- (dim?'<div class="manual-lens-legend" aria-label="Colour legend">'+Object.keys(countsFor).map(k=>'<button type="button" data-manual-filter="'+esc(k)+'" data-manual-dimension="'+lens+'" aria-pressed="'+(lensFilter===k)+'"><i style="background:'+hue(k)+'"></i>'+esc(label(dim[2],k))+'</button>').join('')+(lensFilter?'<button type="button" data-manual-clear>Clear filter</button>':'')+'</div>':'');
+ (r?'<div class="manual-lens-legend selected-grammar-legend" aria-label="Selected clause structure">'+selectedLegend.map(x=>'<span><i aria-hidden="true" style="background:'+x.colour+'"></i>'+esc(x.title)+'</span>').join('')+'<button type="button" data-manual-action="overview">Clear selection</button></div>':dim?'<div class="manual-lens-legend" aria-label="Colour legend">'+Object.keys(countsFor).map(k=>'<button type="button" data-manual-filter="'+esc(k)+'" data-manual-dimension="'+lens+'" aria-pressed="'+(lensFilter===k)+'"><i style="background:'+hue(k)+'"></i>'+esc(label(dim[2],k))+'</button>').join('')+(lensFilter?'<button type="button" data-manual-clear>Clear filter</button>':'')+'</div>':'');
 }
 function updateButtons(){document.querySelectorAll('[data-manual-action="use"]').forEach(b=>{b.disabled=!candidate;b.textContent=candidate?'Code selected text':'Select text to code';});}
 function capture(){
@@ -169,22 +191,16 @@ function editor(r){
  return '<div class="manual-editor manual-coding-form"><div class="manual-evidence"><div class="manual-editor-top"><label for="manual-evidence">Selected clause</label><div class="manual-editor-nav"><button type="button" data-manual-action="adjust">Adjust boundary</button><button type="button" data-manual-action="overview">All clauses</button><button type="button" class="manual-primary" data-manual-action="save">Save clause</button></div></div><textarea readonly id="manual-evidence" aria-label="Selected clause. Highlight words to assign the process or participants." rows="'+Math.min(3,Math.max(2,Math.ceil(r.clause_text.length/95)))+'">'+esc(r.clause_text)+'</textarea><p class="manual-status" role="status">'+esc(notice||'')+'</p></div><div class="manual-coding-fields">'+category('process_type',r)+category('voice',r)+'<div class="manual-field manual-wide"><label for="manual-process">Process</label>'+tip('Coding fields','process')+'<div class="manual-span-row"><input readonly id="manual-process" value="'+esc(r.process)+'" placeholder="Select process words in clause"><button type="button" data-manual-action="process">Use selected words</button></div>'+helpArea()+'</div>'+participantEditor(r)+multi('institutional_priority',r)+multi('represented_beneficiary',r)+'</div><div class="manual-coding-footer"><details class="manual-note"'+(r.coding_review_note?' open':'')+'><summary>Note (optional)</summary><label class="manual-note-label" for="manual-note">Coding note</label><textarea id="manual-note" rows="2" data-manual-field="coding_review_note">'+esc(r.coding_review_note)+'</textarea></details><div class="manual-actions"><button type="button" data-manual-action="delete">'+(suggested(r)?'Exclude suggestion':'Delete clause')+'</button></div></div></div>';
 }
 function readout(r){
- const p=r.participants, t=r.clause_text, spans=[];
- if(Number.isInteger(r.process_start)&&Number.isInteger(r.process_end)&&r.process_start>=0&&r.process_end<=t.length&&r.process_start<r.process_end)
-   spans.push({start:r.process_start,end:r.process_end,title:'Process · '+label('Process types',r.process_type),kind:'process'});
- for(const item of p)if(item.presence==='explicit'&&Number.isInteger(item.start)&&Number.isInteger(item.end)&&item.start>=0&&item.end<=t.length&&item.start<item.end)
-   spans.push({start:item.start,end:item.end,title:label('Participant roles',item.role),kind:'participant'});
- const points=[...new Set([0,t.length,...spans.flatMap(x=>[x.start,x.end])])].sort((a,b)=>a-b);
- const marked=points.slice(0,-1).map((a,i)=>{const z=points[i+1],matches=spans.filter(x=>x.start<=a&&x.end>=z);return matches.length?'<mark class="clause-evidence '+(matches.some(x=>x.kind==='process')?'evidence-process':'evidence-participant')+'" title="'+esc(matches.map(x=>x.title).join(' · '))+'">'+esc(t.slice(a,z))+'</mark>':esc(t.slice(a,z));}).join('');
+ const p=r.participants;
  const chips=(k,s)=>r[k].length?r[k].map(x=>'<span class="analysis-chip" style="--analysis-colour:'+hue(x)+'">'+esc(label(s,x))+'</span>').join(''):'<span>Not coded</span>';
  const overlapping=records().filter(x=>coded(x)&&x.clause_id!==r.clause_id&&x.block_id===r.block_id&&x.start_offset<r.end_offset&&x.end_offset>r.start_offset);
  const related=overlapping.length?'<details class="analysis-related"><summary>Overlapping clauses ('+overlapping.length+')</summary>'+overlapping.map(x=>'<button type="button" data-manual-open="'+esc(x.clause_id)+'">'+esc(x.clause_text)+'</button>').join('')+'</details>':'';
- const parts=p.map(x=>'<div class="participant-evidence"><b>'+esc(label('Participant roles',x.role))+'</b><span>'+esc(x.words||x.presence)+(x.presence==='explicit'?'':' · '+esc(x.presence))+(x.group?' · '+esc(label('Beneficiaries and social groups',x.group)):'')+'</span></div>').join('');
- return '<div class="manual-editor manual-reading-detail"><button type="button" data-manual-action="overview">Overview</button><blockquote>'+marked+'</blockquote><div class="clause-span-legend"><span><i class="evidence-process"></i>Process</span><span><i class="evidence-participant"></i>Explicit participant</span></div>'+
+ const parts=p.map(x=>'<div class="participant-evidence"><b><i class="grammar-swatch" aria-hidden="true" style="background:'+roleHue(x.role)+'"></i>'+esc(label('Participant roles',x.role))+'</b><span>'+esc(x.words||x.presence)+(x.presence==='explicit'?'':' <small>('+esc(x.presence)+')</small>')+(x.group?' <small>· '+esc(label('Beneficiaries and social groups',x.group))+'</small>':'')+'</span></div>').join('');
+ return '<div class="manual-editor manual-reading-detail">'+
  '<section class="analysis-dimension"><h3>Represented beneficiary</h3><div class="analysis-chips">'+chips('represented_beneficiary','Beneficiaries and social groups')+'</div></section>'+
  '<section class="analysis-dimension"><h3>Institutional priority</h3><div class="analysis-chips">'+chips('institutional_priority','Institutional priorities')+'</div></section>'+
- '<dl class="manual-read"><dt>Process type</dt><dd><span class="analysis-chip" style="--analysis-colour:'+hue(r.process_type)+'">'+esc(label('Process types',r.process_type))+'</span></dd><dt>Process</dt><dd>'+esc(r.process)+'</dd><dt>Voice</dt><dd>'+esc(label('Voice',r.voice))+'</dd></dl>'+
- '<section class="analysis-dimension"><h3>Participants</h3>'+parts+'</section><p class="manual-provenance">'+esc(label('Coding provenance',r.coding_provenance))+'</p>'+(r.coding_review_note?'<p>'+esc(r.coding_review_note)+'</p>':'')+related+'</div>';
+ '<section class="analysis-grammar"><h3>Grammatical structure</h3><dl class="manual-read"><div><dt>Process type</dt><dd><span class="analysis-chip" style="--analysis-colour:'+hue(r.process_type)+'">'+esc(label('Process types',r.process_type))+'</span></dd></div><div><dt>Process</dt><dd>'+esc(r.process)+'</dd></div><div><dt>Voice</dt><dd>'+esc(label('Voice',r.voice))+'</dd></div></dl>'+
+ '<h4>Participants</h4>'+parts+'</section><p class="manual-provenance">'+esc(label('Coding provenance',r.coding_provenance))+'</p>'+(r.coding_review_note?'<p class="analysis-review-note">'+esc(r.coding_review_note)+'</p>':'')+related+'</div>';
 }
 function counts(rs,k){
  const m=Object.create(null);for(const r of rs.filter(coded))for(const v of categories(r,k))m[v]=(m[v]||0)+1;
@@ -211,7 +227,7 @@ function annotations(){const r=current();return r?(enabled?editor(r):readout(r))
 function refresh(left=false){
  const panel=document.querySelector('.reading-language .reading-annotations'),body=panel?.querySelector('.reading-scroll');if(!body)return;
  const y=body.scrollTop;body.innerHTML=annotations();body.scrollTop=y;
- const h=panel.querySelector('header>span');if(h)h.textContent=enabled?'Coding mode':current()?'Selected clause':'Overview';
+ const h=panel.querySelector('header>span');if(h){h.classList.toggle('analysis-detail-nav',!enabled&&!!current());if(!enabled&&current())h.innerHTML='<button type="button" class="analysis-back" data-manual-action="overview" aria-label="Return to clause analysis overview">Overview</button>';else h.textContent=enabled?'Coding mode':'Overview';}
  if(left){const l=document.querySelector('.reading-language .reading-about .reading-scroll');if(l){const top=l.scrollTop;const rec=readingRecords(state.region,state.year);l.innerHTML=readingHighlightRows(rec.clauses,null,false);l.scrollTop=top;}}
  lensToolbar();updateButtons();
 }
@@ -330,7 +346,7 @@ document.addEventListener('click',event=>{
  if(t.dataset.manualRemove&&r){const k=t.dataset.manualRemove;mutate(r,{[k]:r[k].filter(x=>x!==t.dataset.value)});refresh();return;}
  if(!action)return;event.preventDefault();event.stopImmediatePropagation();
  if(action==='use'){makeClause();return;}
- if(action==='overview'){selected=null;notice='';refresh(true);return;}
+ if(action==='overview'){selected=null;notice='';refresh(true);const body=document.querySelector('.reading-annotations .reading-scroll');if(body)body.scrollTop=0;return;}
  if(action==='cancel-boundary'){refresh();focusEditor();return;}
  if(!r)return;
  if(action==='save'){save(r);return;}
