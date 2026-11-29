@@ -1,12 +1,12 @@
 ---
 title: Codebook
-version: '0.8'
+version: '0.9'
 status: Researcher review pending
 ---
 
 # Codebook
 
-*Version 0.8 — adds Destination / region as a represented beneficiary, distinct from residents, businesses and organizational members. The six coding fields remain unchanged. Existing annotations are preserved; review relevant beneficiary decisions and reconfirm page completion under the revised codebook.*
+*Version 0.9 — clarifies clause boundaries, adds institutional priorities and represented beneficiaries, and requires explanatory notes for Other. Existing codes and annotations remain unchanged until reviewed. Reconfirm page completion under v0.9.*
 
 The Language page of this mini-site compares the language used by B.C.'s five independent regional destination management organizations (RDMOs) to describe their work and the people they serve. The aim was to see whether their priorities shifted from economic and industry development toward community development, and whether their language placed more emphasis on residents over time.
 
@@ -90,13 +90,19 @@ Use exact original words for explicit processes and participants. An explicit pr
 | `environmental_stewardship` | Environmental stewardship | Protecting, restoring or responsibly managing the environment. Example: “We protect natural areas.” |
 | `indigenous_tourism` | Indigenous tourism | Supporting Indigenous-led tourism, enterprises or experiences. Example: “We support Indigenous-led visitor experiences.” |
 | `coordination_partnerships` | Coordination and partnerships | Collaborating, consulting or coordinating work with others. Example: “We work with local tourism associations.” |
-| `other` | Other | An expressed priority outside these categories. Example: “We preserve our organization’s archives.” |
+| `organizational_governance_accountability` | Organizational governance and accountability | Ethical decision-making, oversight, transparency and accountability. Example: “We report on our decisions.” |
+| `resource_acquisition_management` | Resource acquisition and management | Securing, allocating and managing financial, public or other resources. Example: “We receive public funding.” Receipt alone does not establish a partnership. |
+| `organizational_development_administration` | Organizational development and administration | Building institutional capacity or administering, delivering and implementing the organization's programs. Example: “We administer regional programs.” Add only when administration or capacity is itself expressed. |
+| `general_stewardship` | General stewardship | Stewardship or responsible destination management without a specific environmental, social or economic objective. Example: “We uphold stewardship values.” Do not automatically add this to specific stewardship activities. |
+| `social_equity_inclusion` | Social equity and inclusion | Addressing inequity or barriers to participation, including gender and economic equity. Example: “We reduce barriers to participation.” Distinguish equitable distribution from aggregate economic growth. |
+| `indigenous_self_determination_reconciliation` | Indigenous self-determination and reconciliation | Advancing Indigenous authority, rights, protocols, self-determination or reconciliation. Example: “We support First Nations in setting their own tourism protocols.” Distinguish from Indigenous tourism enterprise development. |
+| `other` | Other | An expressed priority outside these categories. Identify it and explain why no existing category fits in the evidence note. Example: “We preserve historic artifacts.” |
 | `not_expressed` | Not expressed | No priority is identified in the text. Example: “Our office is in Kamloops.” |
 | `unclear` | Unclear | The priority needs further review. Example: “We support growth” does not specify what grows. |
 
 ## Beneficiaries and social groups
 
-These categories identify represented beneficiaries and material Actors in separate fields. Destination / region is a beneficiary-only category for the place or destination brand, not a social group. Non-social Actor is an agency-only category. A mentioned group, a grammatical participant or a place is not automatically a beneficiary. Code a beneficiary only if a benefit, support or service is explicitly directed to the group or destination, or the relationship is clearly established by immediate surrounding text. Use Not expressed when no beneficiary is identifiable; use Unclear when the wording expresses a benefit but its recipient remains ambiguous. Record a brief note when contextual recovery or competing interpretations matter. Select the most specific supported group; add multiple groups only if each has its own textual warrant. Do not infer actual economic or social outcomes from promotional claims.
+These categories identify represented beneficiaries and material Actors in separate fields. Destination / region and Natural environment and wildlife are beneficiary-only categories, not social actor groups. Current and future generations may be a social Actor when the grammar assigns them agency. Non-social Actor is an agency-only category. A mentioned group, a grammatical participant or a place is not automatically a beneficiary. Code a beneficiary only if a benefit, support or service is explicitly directed to the group or destination, or the relationship is clearly established by immediate surrounding text. Use Not expressed when no beneficiary is identifiable; use Unclear when the wording expresses a benefit but its recipient remains ambiguous. Record a brief note when contextual recovery or competing interpretations matter. Select the most specific supported group; add multiple groups only if each has its own textual warrant. Do not infer actual economic or social outcomes from promotional claims.
 
 | ID | Label | Tooltip |
 |---|---|---|
@@ -108,7 +114,9 @@ These categories identify represented beneficiaries and material Actors in separ
 | `indigenous_peoples_nations` | Indigenous peoples and Nations | Indigenous peoples, communities or Nations. Example: “We provide support to First Nations communities.” |
 | `government` | Government | Governments or public-sector authorities. Example: “We provide municipalities with tourism data.” |
 | `rdmo` | RDMO itself | The regional destination organization. Owning a plan or administering a program alone does not establish a benefit. Example: “The program strengthens our association.” |
-| `other` | Other | A group or entity outside these categories. Example: “Our campaign supports local charities.” |
+| `natural_environment_wildlife` | Natural environment and wildlife | Ecosystems, habitats, natural resources or wildlife explicitly represented as benefiting or being protected. Example: “We restore wildlife habitat.” Beneficiary only; an inanimate natural entity acting remains a Non-social Actor. |
+| `current_future_generations` | Current and future generations | Present or future generations explicitly represented as beneficiaries. Example: “We conserve resources for future generations.” Long-term objectives alone do not identify this beneficiary. |
+| `other` | Other | A group or entity outside these categories. Identify it and explain why no existing category fits in the evidence note. Example: “Our campaign supports local charities.” |
 | `not_expressed` | Not expressed | No beneficiary is identifiable in the text. Example: “We develop a regional plan” names no beneficiary. |
 | `non_social` | Non-social Actor | An object, event or abstract concept acting in a material process; used for agency only. Example: “Tourism revenue supports jobs” → Tourism revenue is a non-social Actor. |
 | `unclear` | Unclear | The group's identity or role needs further review. Example: “We support stakeholders” leaves the group unspecified. |
@@ -134,11 +142,14 @@ These dimensions guide interpretation of selected passages rather than adding co
 
 ## Clause boundary and review rules
 
-- Use the clause as the unit of analysis, not the sentence or paragraph. Separate coordinated processes when each can be coded with its own recoverable participants and meaning.
-- Include finite and non-finite processes, including embedded purpose or mission clauses, when they express a distinct eligible institutional action, relationship or objective. Retain surrounding context for attribution, modality and negation. Do not count the same process twice across overlapping annotations.
+- Code one distinct grammatical process per clause, including relevant auxiliaries and non-finite markers. Separate coordinated, dependent and eligible embedded processes. Recover shared participants from context rather than extending selections unnecessarily.
+- Prefer non-overlapping contiguous selections. Example: separate “We seek” from “to improve services”. Retain their relationship through source context rather than duplicating text or inventing a participant.
+- Permit overlap only when an embedded clause interrupts the main clause and a contiguous selection cannot retain its process and explicit participants otherwise. Example: in “Our plan, developed by members, is evolving”, select the full sentence for “is evolving” and the nested clause “developed by members”. Explain the necessary overlap in the evidence note. Never code the same process twice.
+- Include finite and non-finite processes when they express a distinct eligible institutional action, relationship or objective. Retain context for attribution, modality and negation. Nominalizations and fixed temporal expressions do not automatically qualify. Embedded clauses retained solely as participants are not automatically coded again; apply the same eligibility rule across years.
+- Code priorities and beneficiaries per process; do not automatically inherit neighbouring categories. Contextual recovery requires a clear textual link. Use Other only for an expressed concept outside the available categories, with an explanatory note. Use Not expressed for absence and Unclear for genuine uncertainty.
 - A heading, list stem or fragment without a process is not independently coded as a clause. If a stem contains a process, evaluate it separately; retain the link to its list or complement. Do not invent a missing process or participant.
 - Keep geographical circumstances separate from grammatical participants. In the absence of a dedicated circumstance field, retain these words in the source and do not force a participant code. A place can be a participant if the grammar genuinely assigns it a participant role.
 - Resolve each candidate boundary by coding, adjustment or explicit exclusion. Review the whole source for eligible omitted clauses before confirming completion. A suggested boundary is not an established clause.
 - For comparisons, distinguish reviewed clause counts from page completion. Use the number of reviewed clauses as the denominator, and remember priorities and beneficiaries may have multiple codes per clause. A partial page is not a complete representation of its period.
-- Re-review the reference page using these rules before applying them to other periods. Save any material coding uncertainty or contextual justification in the optional note. Preserve the original workbook and record AI-assisted rule development and review in the project disclosure.
+- Re-review the reference page using these rules before applying them to other periods. Save material coding uncertainty or contextual justification in the evidence note. A note is required for Other, including Other participant roles or Actor groups, and necessary overlapping boundaries. Preserve the original workbook and record AI-assisted rule development and review in the project disclosure.
 
