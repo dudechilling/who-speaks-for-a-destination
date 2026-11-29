@@ -84,6 +84,34 @@ function readingSourceBlockKey(item) {
   // standalone material as hard boundaries. A future block_id takes precedence.
   return loc && !loc.includes('/') ? 'section:' + loc : null;
 }
+// Presentation metadata from the retained 2026-11-09 Our Work capture.
+// These labels are not source blocks, clauses, or new annotations.
+const VI_2026_PRESENTATION = Object.freeze({
+  'VI-C-B007': [[3,'Stewardship Leadership'],[4,'Climate Action Plan']],
+  'VI-C-B008': [[4,'Biosphere Certification Program']],
+  'VI-C-B010': [[4,'Ongoing Community Stewardship']],
+  'VI-C-B011': [[3,'Destination Services'],[4,'Destination Stewardship']],
+  'VI-C-B012': [[4,'Destination Development']],
+  'VI-C-B013': [[4,'Destination Marketing']],
+  'VI-C-B014': [[3,'Land acknowledgement (site footer; editorial label)']]
+});
+function readingCaptureContext(item, rows, reviewMode) {
+  if(reviewMode || !item.source_only || item.source!=='VI-C')return '';
+  const doc=state.language?.docs.find(d=>d.id==='VI-C');
+  if(doc?.source_text_sha256!=='a2851a28abcc7748f887c04ed8d4fca904ce4221fba65cf23ccb0065550635dc')return '';
+  let out='';
+  if(item.id==='VI-C-B014') {
+    out+='<details class="reading-source-other"><summary>Partners in Delivery and Certifications (supplementary evidence; not coded)</summary>'+
+      '<p><strong>Partners in Delivery:</strong> Destination British Columbia; Indigenous Tourism BC; British Columbia Regional Tourism Secretariat (BCRTS); 4EVER Strategies.</p>'+
+      '<p><strong>Certifications:</strong> Biosphere Sustainable (2025, Vancouver Island); Glasgow Declaration on Climate Action in Tourism; Rainbow Registered.</p>'+
+      '<p class="micro">Labels displayed on the source page, recorded separately from the clause corpus. Status and affiliation are not independently verified here.</p></details>';
+  }
+  for(const [level,title] of VI_2026_PRESENTATION[item.id]||[]) {
+    if(rows.some(r=>r.source===item.source && r.type==='heading' && String(r.text).trim()===title))continue;
+    out+='<h'+level+' class="reading-source-heading reading-source-heading--documented">'+esc(title)+'</h'+level+'>';
+  }
+  return out;
+}
 function readingHighlightRows(rows, selectedId, reviewMode) {
   if (!rows.length) return '<p class="reading-no-source" role="status">No captured About-page passages are available for this organization and year. Choose another observed source date.</p>';
   let html='<div class="reading-flow" aria-label="Source content, following workbook order">';
@@ -126,6 +154,8 @@ function readingHighlightRows(rows, selectedId, reviewMode) {
       // Internal document IDs are not displayed.
       previousSource=src;
     }
+    const captureContext=readingCaptureContext(item,rows,reviewMode);
+    if(captureContext){close();html+=captureContext;}
     // Source-checked display headings do not add or change coded clauses.
     const display=window.SourceStructure?.[src];
     for(const heading of display?.before?.[reviewMode?item.row_id:item.id]||[]) {
