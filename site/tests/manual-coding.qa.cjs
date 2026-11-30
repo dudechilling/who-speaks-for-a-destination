@@ -25,7 +25,15 @@ const out=process.env.CLAUSE_QA_DIR||'/tmp';
  const boxes=[];
  for(const [route,locator] of [['home','.carousel-wrap'],['profiles','.profile-body'],['language','.reading-language'],['governance','.governance-layout'],['corpus','.corpus-area'],['ai-disclosure','.ai-disclosure-content']]){
   await p.goto(base+'/#'+route);await check(locator);
-  boxes.push(await p.locator('#view>.corner-meta').evaluate(el=>{const r=el.getBoundingClientRect();return [Math.round(r.x),Math.round(r.y),Math.round(r.right)]}));
+  // Profile geography may re-render the page asynchronously. Measure the
+  // connected, visible canonical masthead, never a detached DOM element.
+  const box=await p.waitForFunction(()=>{
+   const el=document.querySelector('#view>.corner-meta');
+   if(!el?.isConnected||!el.textContent.includes('Earl Healy'))return false;
+   const r=el.getBoundingClientRect();
+   return r.width>0&&r.height>0?[Math.round(r.x),Math.round(r.y),Math.round(r.right)]:false;
+  });
+  boxes.push(await box.jsonValue());await box.dispose();
  }
  console.log('SHARED MASTHEAD',boxes);assert.ok(boxes.every(x=>JSON.stringify(x)===JSON.stringify(boxes[0])));
  await p.goto(base+'/#language');await check('.reading-language .reading-flow');
