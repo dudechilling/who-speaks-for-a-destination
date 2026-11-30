@@ -471,7 +471,10 @@ document.addEventListener('keydown',e=>{
 },true);
 document.addEventListener('focusin',e=>{
  if(guidePopup&&e.target!==guideTrigger&&!guidePopup.contains(e.target))closeCodingHelp();
- if(e.target.closest('.manual-coding-form'))updateCodingGuide(e.target);
+ // A help button must not shift between pointerdown and click on a phone.
+ // Its explicit activation opens the contextual help; ordinary field focus
+ // can still update the inline recognition question.
+ if(e.target.closest('.manual-coding-form')&&!e.target.closest('[data-manual-help]'))updateCodingGuide(e.target);
 });
 document.addEventListener('change',e=>{
  if(!e.target.id?.startsWith('manual-'))return;
@@ -807,7 +810,7 @@ document.addEventListener('click',event=>{
   const ctx=guideContext(t);
   if(!ctx)return;
   if(guidePopup===area&&guideTrigger===t){closeCodingHelp(true);return;}
-  openCodingHelp(area,t,ctx);updateCodingGuide(t);return;
+  openCodingHelp(area,t,ctx);return;
  }
  if(t.dataset.manualUseBlock){
   const b=data.clauses.find(x=>x.id===t.dataset.manualUseBlock),e=evidence('manual-block-selector');
