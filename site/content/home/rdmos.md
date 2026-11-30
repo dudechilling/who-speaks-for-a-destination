@@ -1,7 +1,9 @@
 # B.C.'s RDMOs
 
-Five independently managed regional destination organizations form the study: Northern BC Tourism Association, Cariboo Chilcotin Coast Tourism Association, Thompson Okanagan Tourism Association, Kootenay Rockies Tourism, and the Vancouver Island organization now associated with 4VI.
+British Columbia's six tourism regions emerged from a longer history of regional tourism associations, several of which predate the province's contemporary tourism structure. Today, five regions are administered by independent, non-profit regional destination management organizations (RDMOs) working under funding and service agreements with Destination BC, a provincial Crown corporation.
 
-Their websites describe tourism development, marketing and stewardship from different institutional positions. Historical and contemporary About pages provide a comparable starting point for examining claimed beneficiaries and priorities. Board records will supply a separate governance comparison.
+Originally concerned primarily with attracting visitors, increasing tourism revenue and marketing regional tourism products, these organizations have acquired responsibilities extending into destination development, industry resilience and stewardship. Their mandates increasingly encompass places and populations beyond the businesses they were established to support.
 
-The provincial map includes Vancouver, Coast & Mountains for context. Its region is administered directly by Destination BC, a Crown corporation, and is excluded from the five-organization comparison.
+The five organizations examined in this study are Vancouver Island, Thompson Okanagan, Kootenay Rockies, Northern British Columbia and Cariboo Chilcotin Coast.
+
+Vancouver, Coast & Mountains appears on the accompanying map but is excluded from the comparative analysis. Once administered by an independent regional association, Destination BC assumed direct management of the region following the termination of its regional contract in 2015.
