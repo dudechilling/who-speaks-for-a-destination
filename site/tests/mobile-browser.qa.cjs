@@ -120,8 +120,15 @@ async function check(page,size,route){
      await scroll.evaluate(n=>{n.scrollLeft=n.scrollWidth;});
      assert.ok(await scroll.evaluate(n=>n.scrollLeft>0),'Year columns must scroll on a phone');
      assert.equal(await scroll.locator('.comparison-footnote').count(),0,'Table note belongs outside the scroll container');
-     await page.locator('.comparison-footnote').scrollIntoViewIfNeeded();
-     assert.ok(await page.locator('.comparison-note').evaluate(n=>{const r=n.getBoundingClientRect(),v=document.querySelector('#view').getBoundingClientRect();return r.bottom<=v.bottom+2&&r.top>=v.top-2;}),'Last comparison content must be reachable');
+     const note=page.locator('.comparison-footnote');
+     await note.scrollIntoViewIfNeeded();
+     assert.ok(await note.evaluate(n=>{const r=n.getBoundingClientRect(),v=document.querySelector('#view').getBoundingClientRect();return r.bottom<=v.bottom+2&&r.top>=v.top-2;}),'Last comparison content must be reachable');
+     assert.ok(await scroll.evaluate(n=>n.scrollHeight>n.clientHeight),'Mobile comparison must have a bounded vertical scroll area');
+     const noteTop=await note.evaluate(n=>n.getBoundingClientRect().top);
+     await scroll.evaluate(n=>{n.scrollTop=n.scrollHeight;});
+     assert.ok(await scroll.evaluate(n=>n.scrollTop>0),'Mobile comparison must scroll vertically');
+     assert.ok(Math.abs(await note.evaluate(n=>n.getBoundingClientRect().top)-noteTop)<2,'Footnote must not move when the mobile table scrolls');
+     await page.screenshot({path:path.join(screenshots,'390-language-table-footer.png')});
    }
    await ctx.close();
   }
