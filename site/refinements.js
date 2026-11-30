@@ -112,7 +112,7 @@
 
   readingHeader=function readingHeaderWithResearchQuestion(reviewMode){
     const html=originalReadingHeader(reviewMode);
-    return reviewMode?html:html.replace('How each RDMO described its organization','How regional organizations describe their roles, priorities and beneficiaries');
+    return reviewMode?html:html.replace('language<br>','language <br>').replace('How each RDMO described its organization','How regional organizations describe their roles, priorities and beneficiaries');
   };
 
   // Use identical source control positions and behaviour on Language and Governance.
