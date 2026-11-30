@@ -265,7 +265,7 @@ function capture(){
 }function tip(s,k,id=''){
  return '<button type="button" class="manual-help" data-manual-help="'+esc(s)+'" data-key="'+esc(k)+'" data-select="'+esc(id)+'" aria-expanded="false" aria-label="Explain '+esc(label(s,k))+'">?</button>';
 }
-const helpArea=()=>'<div class="manual-tip" hidden role="region" aria-label="Coding guidance"></div>';
+const helpArea=()=>'<div class="manual-tip" popover="manual" hidden tabindex="0" role="region" aria-label="Coding guidance"></div>';
 // Recognition cues supplement the canonical codebook. They never assign or change a code.
 const GUIDE_FIELDS={
  process_type:['Process type','What kind of happening, thought, relationship or communication does the verb express?'],
@@ -399,8 +399,51 @@ function guideDetails(ctx){
  }
  return out;
 }
-document.addEventListener('focusin',e=>{if(e.target.closest('.manual-coding-form'))updateCodingGuide(e.target);});
-document.addEventListener('change',e=>{if(e.target.id?.startsWith('manual-'))updateCodingGuide(e.target);});
+let guidePopup=null,guideTrigger=null;
+function closeCodingHelp(restore=false){
+ const popup=guidePopup,trigger=guideTrigger;
+ guidePopup=null;guideTrigger=null;
+ if(popup){
+  if(typeof popup.hidePopover==='function'&&popup.matches(':popover-open'))popup.hidePopover();
+  popup.hidden=true;
+ }
+ if(trigger){trigger.setAttribute('aria-expanded','false');if(restore&&trigger.isConnected)trigger.focus({preventScroll:true});}
+}
+function openCodingHelp(area,trigger,ctx){
+ closeCodingHelp();
+ guidePopup=area;guideTrigger=trigger;
+ area.innerHTML='<div class="guide-heading"><strong>'+esc(guideInfo(ctx).title)+'</strong><button type="button" data-guide-close aria-label="Close coding help">×</button></div>'+guideDetails(ctx);
+ area.hidden=false;trigger.setAttribute('aria-expanded','true');
+ if(typeof area.showPopover==='function'){
+  const panel=trigger.closest('.reading-annotations')?.getBoundingClientRect(),anchor=trigger.getBoundingClientRect();
+  const vw=document.documentElement.clientWidth,vh=window.innerHeight;
+  const w=Math.min(420,vw-16,panel?Math.max(250,panel.width-24):420);
+  area.style.width=w+'px';
+  area.style.left=Math.max(8,Math.min(vw-w-8,panel?panel.right-w-12:anchor.right-w))+'px';
+  area.style.top='8px';
+  area.showPopover();
+  const h=area.getBoundingClientRect().height;
+  const y=anchor.bottom+8+h<=vh-8?anchor.bottom+8:anchor.top-8-h>=8?anchor.top-8-h:Math.max(8,Math.min(vh-h-8,anchor.bottom+8));
+  area.style.top=y+'px';
+ }
+ area.focus({preventScroll:true});
+}
+document.addEventListener('pointerdown',e=>{
+ if(guidePopup&&!guidePopup.contains(e.target)&&!e.target.closest('[data-manual-help]'))closeCodingHelp();
+},true);
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&guidePopup){e.preventDefault();e.stopImmediatePropagation();closeCodingHelp(true);}
+},true);
+document.addEventListener('focusin',e=>{
+ if(guidePopup&&e.target!==guideTrigger&&!guidePopup.contains(e.target))closeCodingHelp();
+ if(e.target.closest('.manual-coding-form'))updateCodingGuide(e.target);
+});
+document.addEventListener('change',e=>{
+ if(!e.target.id?.startsWith('manual-'))return;
+ const ctx=guideContext(e.target);
+ queueMicrotask(()=>{const line=document.querySelector('.manual-guide');if(!line||!ctx)return;const info=guideInfo(ctx);line.querySelector('strong').textContent=info.title+': ';line.querySelector('span').textContent=info.question;});
+});
+window.addEventListener('resize',()=>closeCodingHelp());
 
 function options(s,value,filter=()=>true,placeholder='Choose…'){
  return '<option value="">'+esc(placeholder)+'</option>'+Object.values(catalog[s]||{}).filter(e=>filter(e.id)).map(e=>'<option value="'+esc(e.id)+'"'+(e.id===value?' selected':'')+'>'+esc(e.label)+'</option>').join('');
@@ -488,6 +531,7 @@ function overview(){
 }
 function annotations(){const r=current();return r?(enabled?editor(r):readout(r)):overview();}
 function refresh(left=false){
+ closeCodingHelp();
  const panel=document.querySelector('.reading-language .reading-annotations'),body=panel?.querySelector('.reading-scroll');if(!body)return;
  const y=body.scrollTop;body.innerHTML=annotations();body.scrollTop=y;
  const h=panel.querySelector('header>span');if(h){h.classList.toggle('analysis-detail-nav',!enabled&&!!current());if(!enabled&&current())h.innerHTML='<button type="button" class="analysis-back" data-manual-action="overview" aria-label="Return to clause analysis overview">Overview</button>';else h.textContent=enabled?'Coding mode':'Overview';}
@@ -619,18 +663,13 @@ document.addEventListener('click',event=>{
   refresh(true);const target=[...document.querySelectorAll('[data-manual-lens],[data-manual-filter]')].find(b=>t.dataset.manualLens?b.dataset.manualLens===lens:b.dataset.manualFilter===lensFilter&&b.dataset.manualDimension===lens);target?.focus({preventScroll:true});return;
  }
  if(open){if(t.dataset.manualClause&&getSelection()?.toString()&&candidate)return;event.preventDefault();event.stopImmediatePropagation();selected=open;candidate=null;if(!enabled)lensFilter='';getSelection()?.removeAllRanges();notice='';refresh(true);focusEditor();return;}
+ if(t.hasAttribute('data-guide-close')){event.preventDefault();closeCodingHelp(true);return;}
  if(t.dataset.manualHelp){
   event.preventDefault();const field=t.closest('.manual-field'),area=field?.querySelector('.manual-tip');if(!area)return;
   const ctx=guideContext(t);
   if(!ctx)return;
-  const same=area.dataset.guideKey===JSON.stringify([ctx.section,ctx.key,ctx.field]);
-  const show=area.hidden||!same;
-  // One open help area at a time; no edits, selection changes or form re-render.
-  for(const other of document.querySelectorAll('.manual-coding-form .manual-tip'))other.hidden=true;
-  for(const button of document.querySelectorAll('.manual-coding-form [data-manual-help]'))button.setAttribute('aria-expanded','false');
-  area.dataset.guideKey=JSON.stringify([ctx.section,ctx.key,ctx.field]);
-  area.innerHTML=guideDetails(ctx);
-  area.hidden=!show;t.setAttribute('aria-expanded',String(show));updateCodingGuide(t);return;
+  if(guidePopup===area&&guideTrigger===t){closeCodingHelp(true);return;}
+  openCodingHelp(area,t,ctx);updateCodingGuide(t);return;
  }
  if(t.dataset.manualUseBlock){
   const b=data.clauses.find(x=>x.id===t.dataset.manualUseBlock),e=evidence('manual-block-selector');
