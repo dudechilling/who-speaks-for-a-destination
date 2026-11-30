@@ -112,7 +112,7 @@
 
   readingHeader=function readingHeaderWithResearchQuestion(reviewMode){
     const html=originalReadingHeader(reviewMode);
-    return reviewMode?html:html.replace('How each RDMO described its organization','How regional organizations describe their roles, priorities and beneficiaries');
+    return reviewMode?html:html.replace('language<br>','language <br>').replace('How each RDMO described its organization','How regional organizations describe their roles, priorities and beneficiaries');
   };
 
   // Use identical source control positions and behaviour on Language and Governance.
@@ -230,11 +230,12 @@
     if(!state.language||!matrix)return originalLanguage();
     if(state.language.clauses.some(r=>r.source_only)){
       const years=regionSourceYears();
-      const switches='<div class="lm-view-switch" role="group" aria-label="Language display"><button type="button" data-language-view="timeline" aria-pressed="false">Timeline</button><button type="button" data-language-view="table" aria-pressed="true">Tables</button></div>';
+      const trend=matrix.ui.view==='trends';
+      const switches='<div class="lm-view-switch" role="group" aria-label="Language display">'+[['timeline','Timeline'],['table','Tables'],['trends','Trends']].map(([k,l])=>'<button type="button" data-language-view="'+k+'" aria-pressed="'+(matrix.ui.view===k)+'">'+l+'</button>').join('')+'</div>';
       const head=years.map(y=>'<th scope="col">'+y+'</th>').join('');
       const pending=years.map(()=>'<td>Pending coding</td>').join('');
       return '<div class="reading-design lm-table-view lm-clean-table">'+readingHeader(false)+readingTabs()+
-        '<div class="lm-mode-row">'+switches+'</div><section class="lm-surface"><header class="lm-surface-head"><h2>Language comparison</h2></header>'+
+        '<div class="lm-mode-row">'+switches+'</div><section class="lm-surface"><header class="lm-surface-head"><h2>'+(trend?'Language trends':'Language comparison')+'</h2></header>'+
         '<div class="lm-surface-body"><p class="lm-empty">Not coded yet. Frequency tables will appear after coding.</p>'+
         '<div class="lm-table-scroll"><table class="lm-table lm-table--regional"><thead><tr><th scope="col">Source status</th>'+head+'</tr></thead>'+
         '<tbody><tr><th scope="row">Analysis</th>'+pending+'</tr></tbody></table></div></div></section></div>';
@@ -267,7 +268,7 @@
   }
 
   language=function languageWithSourceFocusedTables(){
-    if(state.language && window.LanguageMatrix?.ui.view==='table')return tableView();
+    if(state.language && (window.LanguageMatrix?.ui.view==='table'||(window.LanguageMatrix?.ui.view==='trends'&&state.language.clauses.some(r=>r.source_only))))return tableView();
     return originalLanguage().replace(
       '<span class="lm-inline-note">Original About-page excerpts · SFL tags available in Annotations</span>',''
     );
