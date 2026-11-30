@@ -4,6 +4,9 @@ on:
     branches:
       - main
       - steward/mobile-responsive-review
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -42,13 +45,14 @@ jobs:
             sleep 0.2
           done
           curl -fsS http://127.0.0.1:8844/ >/dev/null
+          mkdir -p mobile-screenshots
           node site/tests/mobile-browser.qa.cjs
-          MOBILE_QA_BASE=http://127.0.0.1:8844 node site/tests/manual-coding.qa.cjs
+          CLAUSE_QA_DIR=mobile-screenshots MOBILE_QA_BASE=http://127.0.0.1:8844 node site/tests/manual-coding.qa.cjs
       - name: Keep browser screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: mobile-review-screenshots
-          path: mobile-screenshots/
+          path: mobile-screenshots/*.png
           if-no-files-found: ignore
           retention-days: 5

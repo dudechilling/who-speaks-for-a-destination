@@ -240,7 +240,7 @@ function readingAnnotations(selected, source) {
     (link ? '<a href="' + esc(link) + '" rel="noopener noreferrer" target="_blank">Open source capture ↗</a>' : '<p>Source URL unavailable.</p>') + '</div>';
 }
 function readingHeader(reviewMode) {
-  const title = reviewMode ? 'Annotation<br>Adjudicator' : 'The language<br>of a destination';
+  const title = reviewMode ? 'Annotation Adjudicator' : 'The language of a destination';
   const subtitle = reviewMode ? 'Researcher coding workspace.' : 'How each RDMO described its organization';
   return '<div class="corner-meta">THOMPSON RIVERS UNIVERSITY | CMNS 3500 | FALL 2026</div>' +
     '<header class="reading-heading"><div><h1 class="page-title">' + title + '</h1><p class="page-subtitle">' + subtitle + '</p></div>' +

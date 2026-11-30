@@ -912,3 +912,44 @@
  #view .lm-clean-table .reading-heading .page-subtitle{font-size:14px!important;line-height:1.25!important;max-width:none}
 }
 @media(max-width:820px){.trend-plot .trend-svg{height:auto;max-height:none}.comparison-section-inner{max-width:320px}.comparison-sort{margin:0}}
+
+
+/* Compact secondary mastheads; Home retains its hero typography. */
+@media(min-width:821px){
+ #view :is(.page-head,.reading-heading,.governance-reading-heading),
+ #view :is(.lm-clean-table,.coding-guide-layout) .reading-heading{min-height:0!important;height:auto!important;padding:14px 0 8px!important;margin-bottom:0!important;align-items:flex-end!important}
+ #view :is(.page-head,.reading-heading,.governance-reading-heading) .page-title,
+ #view :is(.lm-clean-table,.coding-guide-layout) .reading-heading .page-title{font-size:clamp(30px,2.9vw,48px)!important;line-height:1.05!important;margin:0 0 4px!important;letter-spacing:-.04em!important}
+ #view :is(.page-head,.reading-heading,.governance-reading-heading) .page-title br{display:none}
+ #view :is(.page-head,.reading-heading,.governance-reading-heading) .page-subtitle{font-size:clamp(12px,1.05vw,16px)!important;line-height:1.25!important}
+ #view :is(.reading-heading,.governance-reading-heading) .reading-workbook-details{margin:0 0 1px auto}
+}
+@media(max-width:820px){
+ #view :is(.page-head,.reading-heading,.governance-reading-heading){gap:5px;margin-bottom:7px!important;padding-bottom:3px!important}
+ #view :is(.page-head,.reading-heading,.governance-reading-heading) .page-title{font-size:clamp(27px,5.3vw,40px)!important;line-height:1.05!important}
+ #view :is(.page-head,.reading-heading,.governance-reading-heading) .page-title br{display:none}
+}
+.slide-panel.codebook .slide-text ul{max-width:105ch;padding-left:1.5em;margin:0 0 16px;list-style:disc}
+.slide-panel.codebook .slide-text li{padding-left:.25em;margin:0 0 .65em;line-height:1.5}
+.slide-panel.codebook .slide-text h3{font:700 16px/1.3 var(--sans);margin:16px 0 8px}
+.comparison-header-sort{background:none;border:0;color:inherit;font:700 14px/1.2 var(--sans);padding:3px 4px;cursor:pointer;white-space:nowrap}
+.comparison-header-sort span{font-size:11px;font-weight:400;opacity:.8}
+.comparison-header-sort:hover{text-decoration:underline}
+.comparison-header-sort:focus-visible{outline:2px solid #93513c;outline-offset:2px}
+.comparison-provenance{max-width:190px;margin:6px auto 0}
+.review-stack{height:9px;border-radius:2px;display:flex;overflow:hidden;background:#dbe5d3}
+.review-stack span{display:block;height:100%}
+.review-counts,.review-legend{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap}
+.review-counts{font-size:11px;margin-top:4px;font-variant-numeric:tabular-nums}
+.review-counts span,.review-legend span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.review-counts i,.review-legend i{display:inline-block;width:8px;height:8px;border-radius:1px;flex:none}
+.review-legend{justify-content:flex-start;font:500 11px/1.4 var(--sans);padding:8px 0;gap:6px 12px;flex:none}
+.review-legend b{font-weight:700}
+.comparison-footnote{margin:8px 0 2px!important;flex:none;font-size:11px;line-height:1.4}
+.trend-plot .trend-svg{min-width:var(--trend-min,620px)}
+@media(max-width:820px){
+ .review-legend{padding:6px 0}
+ .lm-clean-table .comparison-scroll{max-height:clamp(220px,33dvh,420px);overflow:auto;overscroll-behavior-y:auto}
+ .lm-clean-table .comparison-table thead th{top:0}
+ .comparison-footnote{position:static;background:#e9eee0;padding:5px 0}
+}

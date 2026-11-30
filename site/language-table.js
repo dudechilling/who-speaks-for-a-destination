@@ -109,7 +109,7 @@
   }
   function tableTabs(){
     return '<div class="lm-view-switch" role="group" aria-label="Language display">'+
-      [['timeline','Timeline'],['table','Tables'],...(state.language?.clauses.some(r=>r.source_only)?[['trends','Trends']]:[])].map(([k,v])=>
+      [['timeline','Captures'],...(state.language?.clauses.some(r=>r.source_only)?[['trends','Trends']]:[]),['table','Tables']].map(([k,v])=>
         '<button type="button" data-language-view="'+k+'" aria-pressed="'+(ui.view===k)+'">'+v+'</button>').join('')+
       '</div>';
   }

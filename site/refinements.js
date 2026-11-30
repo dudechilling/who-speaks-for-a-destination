@@ -90,6 +90,10 @@
         }
         out+='</tbody></table></div>';continue;
       }
+      if(/^[-*]\s+/.test(text)){
+        flush();const items=[text.replace(/^[-*]\s+/,'')];while(i+1<lines.length&&/^\s*[-*]\s+/.test(lines[i+1]))items.push(lines[++i].trim().replace(/^[-*]\s+/,''));
+        out+='<ul>'+items.map(item=>'<li>'+inlineMarkdown(item)+'</li>').join('')+'</ul>';continue;
+      }
       if(/^\*[^*]+\*$/.test(text)){flush();out+='<p><em>'+inlineMarkdown(text.slice(1,-1))+'</em></p>';continue;}
       buffer.push(text);
     }
@@ -134,7 +138,7 @@
   governance=function governanceWithCompactWorkbookControl(){
     chooseYear();
     const g=state.governance;
-    if(!g)return '<div class="governance-reading-heading"><h1 class="page-title">Who speaks for<br>a destination?</h1><p>Loading governance records…</p></div>';
+    if(!g)return '<div class="governance-reading-heading"><h1 class="page-title">Who speaks for <br>a destination?</h1><p>Loading governance records…</p></div>';
     const org=R.find(x=>x[0]===state.region)?.[1]||'Regional organization';
     const entries=g.board.filter(r=>rid(r.organization)===state.region && dateYear(r.record_date)===state.year);
     const verified=entries.filter(r=>String(r.verification_status).toLowerCase()==='verified');
@@ -146,7 +150,7 @@
     const sources=[...new Set(entries.map(r=>safeUrl(r.source_url)).filter(Boolean))]
       .map(url=>'<a href="'+esc(url)+'" rel="noopener noreferrer" target="_blank">Source ↗</a>').join(' · ');
     return '<div class="corner-meta">THOMPSON RIVERS UNIVERSITY | CMNS 3500 | FALL 2026</div>'+
-      '<header class="governance-reading-heading"><div><h1 class="page-title">Who speaks for<br>a destination?</h1>'+
+      '<header class="governance-reading-heading"><div><h1 class="page-title">Who speaks for <br>a destination?</h1>'+
       '<p class="page-subtitle">Board composition across available source years</p></div>'+
       readingSourceTools('governance')+'</header>'+
       tabs()+'<div class="selected-region"><span>'+esc(org)+'</span><span class="selected-period">'+
@@ -231,7 +235,7 @@
     if(state.language.clauses.some(r=>r.source_only)){
       const years=regionSourceYears();
       const trend=matrix.ui.view==='trends';
-      const switches='<div class="lm-view-switch" role="group" aria-label="Language display">'+[['timeline','Timeline'],['table','Tables'],['trends','Trends']].map(([k,l])=>'<button type="button" data-language-view="'+k+'" aria-pressed="'+(matrix.ui.view===k)+'">'+l+'</button>').join('')+'</div>';
+      const switches='<div class="lm-view-switch" role="group" aria-label="Language display">'+[['timeline','Captures'],['trends','Trends'],['table','Tables']].map(([k,l])=>'<button type="button" data-language-view="'+k+'" aria-pressed="'+(matrix.ui.view===k)+'">'+l+'</button>').join('')+'</div>';
       const head=years.map(y=>'<th scope="col">'+y+'</th>').join('');
       const pending=years.map(()=>'<td>Pending coding</td>').join('');
       return '<div class="reading-design lm-table-view lm-clean-table">'+readingHeader(false)+readingTabs()+
@@ -245,7 +249,7 @@
     const themes=matrix.themes[ui.dimension]||matrix.themes.beneficiaries;
     const title=ui.dimension==='beneficiaries'?'Who is identified as a beneficiary?':'What does the organization prioritize?';
     const buttons='<div class="lm-view-switch" role="group" aria-label="Language display">'+
-      [['timeline','Timeline'],['table','Tables']].map(([mode,label])=>
+      [['timeline','Captures'],['table','Tables']].map(([mode,label])=>
         '<button type="button" data-language-view="'+mode+'" aria-pressed="'+(ui.view===mode)+'">'+label+'</button>').join('')+'</div>';
     const dimensions='<div class="lm-theme-switch" role="group" aria-label="Research dimension">'+
       [['beneficiaries','Beneficiaries'],['priorities','Priorities']].map(([mode,label])=>

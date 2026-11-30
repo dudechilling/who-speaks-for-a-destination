@@ -135,7 +135,7 @@ These dimensions guide interpretation of selected passages rather than adding co
 
 | ID | Label | Tooltip |
 |---|---|---|
-| `human_original` | Human original | A researcher-initiated annotation, rather than an accepted or edited machine code proposal. This field identifies the origin of the code, not the absence of AI-assisted methodological review; disclose such review separately. Example: the researcher assigns codes to a source clause and later revises them after reviewing the codebook. |
+| `human_original` | Human original | A researcher-initiated annotation, rather than an accepted or edited machine code proposal. This field records annotation origin, not the tools used during coding. Example: the researcher assigns codes to a source clause and later revises them after reviewing the codebook. |
 | `human_accepted` | Human accepted | A machine proposal reviewed and accepted by the researcher. Example: Earl reviewed a proposed process type and kept it. |
 | `human_edited` | Human edited | A machine proposal reviewed and revised by the researcher. Example: Earl changed a proposed beneficiary after review. |
 | `machine_proposed` | Machine proposed | A machine proposal awaiting human review. Example: Codex proposed a process type; Earl has not reviewed it. |
@@ -151,13 +151,19 @@ These dimensions guide interpretation of selected passages rather than adding co
 
 ## Clause boundary and review rules
 
+### Clause boundaries
+
 - Code one distinct grammatical process per clause, including relevant auxiliaries and non-finite markers. Separate coordinated, dependent and eligible embedded processes. Recover shared participants from context rather than extending selections unnecessarily.
 - Prefer non-overlapping contiguous selections. Example: separate “We seek” from “to improve services”. Retain their relationship through source context rather than duplicating text or inventing a participant.
 - Permit overlap only when an embedded clause interrupts the main clause and a contiguous selection cannot retain its process and explicit participants otherwise. Example: in “Our plan, developed by members, is evolving”, select the full sentence for “is evolving” and the nested clause “developed by members”. Explain the necessary overlap in the evidence note. Never code the same process twice.
 - Include finite and non-finite processes when they express a distinct eligible institutional action, relationship or objective. Retain context for attribution, modality and negation. Nominalizations and fixed temporal expressions do not automatically qualify. Embedded clauses retained solely as participants are not automatically coded again; apply the same eligibility rule across years.
+### Classification and context
+
 - Code priorities and beneficiaries per process; do not automatically inherit neighbouring categories. Contextual recovery requires a clear textual link. Use Other only for an expressed concept outside the available categories, with an explanatory note. Use Not expressed for absence and Unclear for genuine uncertainty.
 - A heading, list stem or fragment without a process is not independently coded as a clause. If a stem contains a process, evaluate it separately; retain the link to its list or complement. Do not invent a missing process or participant.
 - Keep geographical circumstances separate from grammatical participants. In the absence of a dedicated circumstance field, retain these words in the source and do not force a participant code. A place can be a participant if the grammar genuinely assigns it a participant role.
+### Review and comparisons
+
 - Resolve each candidate boundary by coding, adjustment or explicit exclusion. Review the whole source for eligible omitted clauses before confirming completion. A suggested boundary is not an established clause.
 - For comparisons, distinguish reviewed clause counts from page completion. Use the number of reviewed clauses as the denominator, and remember priorities and beneficiaries may have multiple codes per clause. A partial page is not a complete representation of its period.
 - Re-review the reference page using these rules before applying them to other periods. Save material coding uncertainty or contextual justification in the evidence note. A note is required for Other, including Other participant roles or Actor groups, and necessary overlapping boundaries. Preserve the original workbook and record AI-assisted rule development and review in the project disclosure.
