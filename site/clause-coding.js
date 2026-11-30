@@ -651,33 +651,47 @@ const comparisonSort=new Map();
 let trendDimension='represented_beneficiary';
 const trendSelections=new Map();
 function comparisonData(){
- const years=regionYears(),rs=all().filter(r=>blockFor(r)?.region===state.region&&coded(r));
+ const years=regionYears(),regional=all().filter(r=>blockFor(r)?.region===state.region),rs=regional.filter(coded);
  const byYear=new Map(years.map(y=>[y,rs.filter(r=>blockFor(r)?.year===y)]));
- return {years,rs,byYear};
+ return {years,rs,byYear,reviewByYear:new Map(years.map(y=>[y,regional.filter(r=>blockFor(r)?.year===y)]))};
 }
 function comparisonGroup(model,k,section){
  const totals=counts(model.rs,k),group=Object.values(catalog[section]||{}).filter(e=>totals[e.id]);
  const annual=new Map(model.years.map(y=>[y,counts(model.byYear.get(y),k)]));
- const key=state.region+'|'+k,sort=comparisonSort.get(key)||'codebook';
+ const sort=comparisonSort.get(state.region)||'codebook';
  const [year,direction]=sort.split(':');
- if(sort==='name')group.sort((a,b)=>a.label.localeCompare(b.label));
+ if(sort==='name'||sort==='name:desc')group.sort((a,b)=>(sort==='name'?1:-1)*a.label.localeCompare(b.label));
  else if(model.years.includes(Number(year))&&model.byYear.get(Number(year)).length){
   const m=annual.get(Number(year)),sign=direction==='asc'?1:-1;
   group.sort((a,b)=>sign*((m[a.id]||0)-(m[b.id]||0))||a.label.localeCompare(b.label));
  }
  return {group,annual,sort};
 }
+const reviewTypes=[
+ ['human_original','Human original','#477e64'],
+ ['human_accepted','Human accepted','#7285ad'],
+ ['human_edited','Human edited','#aa793c'],
+ ['rejected','Rejected boundary','#b77568'],
+ ['pending','Pending review','#b3bdab']
+];
+function reviewStack(rs){
+ if(!rs.length)return '';
+ const m=Object.fromEntries(reviewTypes.map(([id])=>[id,0]));
+ for(const r of rs){if(excluded(r))m.rejected++;else if(coded(r))m[r.coding_provenance]++;else m.pending++;}
+ const summary=reviewTypes.map(([id,label])=>label+': '+m[id]).join('; ');
+ return '<div class="comparison-provenance"><div class="review-stack" role="img" aria-label="'+esc(summary)+'" title="'+esc(summary)+'">'+reviewTypes.filter(([id])=>m[id]).map(([id,label,color])=>'<span style="width:'+100*m[id]/rs.length+'%;background:'+color+'" title="'+esc(label+': '+m[id])+'"></span>').join('')+'</div><small class="review-counts">'+reviewTypes.filter(([id])=>m[id]).map(([id,label,color])=>'<span title="'+esc(label)+'" aria-label="'+esc(label+': '+m[id])+'"><i style="background:'+color+'" aria-hidden="true"></i>'+m[id]+'</span>').join('')+'</small></div>';
+}
 function tables(){
- const model=comparisonData(),{years,byYear}=model;
+ const model=comparisonData(),{years,byYear,reviewByYear}=model,sort=comparisonSort.get(state.region)||'codebook';
  const cols='<colgroup><col class="lm-theme-column">'+years.map(()=>'<col class="lm-year-column">').join('')+'</colgroup>';
- const head='<thead><tr><th scope="col">Category</th>'+years.map(y=>'<th scope="col"><span class="comparison-year">'+y+'</span><small class="comparison-sample">'+(byYear.get(y).length?byYear.get(y).length+' reviewed':'Not coded')+'</small></th>').join('')+'</tr></thead>';
+ const direction=id=>sort===id+':desc'?'descending':sort===id+':asc'||(id==='name'&&sort==='name')?'ascending':'none';
+ const header=(id,label,enabled=true)=>!enabled?'<span class="comparison-year">'+label+'</span>':'<button type="button" class="comparison-header-sort" data-comparison-header="'+id+'" aria-label="'+esc('Sort groups by '+label+'. Current: '+direction(id)+'. Activate to cycle sort order.')+'">'+label+' <span aria-hidden="true">'+(direction(id)==='descending'?'↓':direction(id)==='ascending'?'↑':'↕')+'</span></button>';
+ const head='<thead><tr><th scope="col" aria-sort="'+direction('name')+'">'+header('name','Category')+'</th>'+years.map(y=>'<th scope="col" aria-sort="'+direction(String(y))+'">'+header(String(y),String(y),!!byYear.get(y).length)+'<small class="comparison-sample">'+(byYear.get(y).length?byYear.get(y).length+' reviewed':'Not coded')+'</small>'+reviewStack(reviewByYear.get(y))+'</th>').join('')+'</tr></thead>';
  let body='';
  for(const [k,title,section] of dimensions){
-  const {group,annual,sort}=comparisonGroup(model,k,section);
+  const {group,annual}=comparisonGroup(model,k,section);
   if(!group.length)continue;
-  const options=[['codebook','Codebook order'],['name','Category A–Z'],...years.filter(y=>byYear.get(y).length).flatMap(y=>[[y+':desc',y+' · highest first'],[y+':asc',y+' · lowest first']])];
-  const control='<label class="comparison-sort">Sort <select data-comparison-sort="'+esc(k)+'" aria-label="Sort '+esc(title)+'">'+options.map(([v,l])=>'<option value="'+esc(v)+'"'+(v===sort?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>';
-  body+='<tbody class="comparison-group"><tr class="comparison-section"><th scope="rowgroup" colspan="'+(years.length+1)+'"><div class="comparison-section-inner"><span>'+esc(title)+'</span>'+control+'</div></th></tr>'+
+  body+='<tbody class="comparison-group"><tr class="comparison-section"><th scope="rowgroup" colspan="'+(years.length+1)+'">'+esc(title)+'</th></tr>'+
    group.map(e=>'<tr><th scope="row"><span class="comparison-category"><i aria-hidden="true" style="background:'+hue(e.id)+'"></i><span>'+esc(e.label)+'</span></span></th>'+years.map(y=>{
     const n=byYear.get(y).length;
     if(!n)return '<td class="comparison-missing"><span aria-label="Not coded">—</span></td>';
@@ -686,7 +700,8 @@ function tables(){
    }).join('')+'</tr>').join('')+'</tbody>';
  }
  if(!body)body='<tbody><tr><td colspan="'+(years.length+1)+'" class="comparison-empty">Not coded yet. Reviewed clauses will appear here.</td></tr></tbody>';
- return '<p class="comparison-note comparison-key">Share of reviewed clauses · count / reviewed · bars use the same 0–100% scale. — = not coded. Categories may overlap.</p><div class="lm-table-scroll comparison-scroll" tabindex="0" role="region" aria-label="Language comparison, scroll to see all categories and years"><table class="lm-table lm-table--regional comparison-table" style="--comparison-min:'+Math.max(340,210+years.length*112)+'px"><caption class="comparison-sr">Counts and share of reviewed clauses by capture year</caption>'+cols+head+body+'</table></div>';
+ const legend='<div class="review-legend"><b>Coding and boundary review</b>'+reviewTypes.map(([id,label,color])=>'<span><i style="background:'+color+'" aria-hidden="true"></i>'+esc(label)+'</span>').join('')+'</div>';
+ return legend+'<div class="lm-table-scroll comparison-scroll" tabindex="0" role="region" aria-label="Language comparison, scroll to see all categories and years"><table class="lm-table lm-table--regional comparison-table" style="--comparison-min:'+Math.max(340,210+years.length*112)+'px"><caption class="comparison-sr">Counts and share of reviewed clauses by capture year</caption>'+cols+head+body+'</table></div><p class="comparison-note comparison-key comparison-footnote">Share of reviewed clauses · count / reviewed · bars use the same 0–100% scale. Categories may overlap. Rejected boundaries and pending records are excluded from clause percentages.</p>';
 }
 function trends(){
  const model=comparisonData(),{years,byYear}=model;
@@ -699,17 +714,18 @@ function trends(){
  trendSelections.set(key,chosen);
  const controls='<div class="trend-controls"><label>Measure <select data-trend-dimension>'+dimensions.map(([v,l])=>'<option value="'+esc(v)+'"'+(v===k?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label><button type="button" data-trend-select="all">All series</button><button type="button" data-trend-select="none">Clear</button></div>';
  if(!observed.length)return controls+'<p class="lm-empty">No reviewed clauses for this region yet.</p>';
- const w=Math.max(760,years.length*75+100),h=370,left=57,right=w-55,top=22,bottom=306;
+ const minGap=Math.min(...years.slice(1).map((y,i)=>y-years[i]));
+ const w=Math.max(760,years.length>1?112+76*(years.at(-1)-years[0])/minGap:0),h=350,left=57,right=w-55,top=22,bottom=300;
  const min=years[0],max=years.at(-1),x=y=>min===max?(left+right)/2:left+(right-left)*(y-min)/(max-min),y=p=>bottom-(bottom-top)*p/100;
  const dash=['','8 3','3 3','10 3 2 3','2 3','12 4','5 2 1 2'];
  const series=group.filter(e=>chosen.has(e.id));
- let svg='<svg class="trend-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+esc(title+' as a percentage of reviewed clauses by capture year. See the Tables view for exact values.')+'"><title>'+esc(title)+'</title>';
+ let svg='<svg class="trend-svg" style="--trend-min:'+Math.max(0,w-150)+'px" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+esc(title+' as a percentage of reviewed clauses by capture year. See the Tables view for exact values.')+'"><title>'+esc(title)+'</title>';
  for(const p of [0,25,50,75,100])svg+='<path class="trend-grid" d="M'+left+' '+y(p)+'H'+right+'"/><text class="trend-axis" x="'+(left-10)+'" y="'+(y(p)+4)+'" text-anchor="end">'+p+'%</text>';
  // All capture years have ticks; uncoded years never contribute a value.
  years.forEach((yr,i)=>{
   const xx=x(yr),n=byYear.get(yr).length;
   svg+='<path class="trend-tick" d="M'+xx+' '+bottom+'v5"/>';
-  svg+='<text class="trend-axis" x="'+xx+'" y="'+(bottom+19+(i%2)*18)+'" text-anchor="middle">'+yr+'</text><text class="trend-sample" x="'+xx+'" y="'+(bottom+32+(i%2)*18)+'" text-anchor="middle">'+(n?n+' reviewed':'Not coded')+'</text>';
+  svg+='<text class="trend-axis" x="'+xx+'" y="'+(bottom+19)+'" text-anchor="middle">'+yr+'</text><text class="trend-sample" x="'+xx+'" y="'+(bottom+34)+'" text-anchor="middle">'+(n?n+' reviewed':'Not coded')+'</text>';
   if(!n)svg+='<path class="trend-missing-line" d="M'+xx+' '+top+'V'+bottom+'"><title>'+yr+': not coded</title></path>';
  });
  series.forEach((e,i)=>{
@@ -735,9 +751,7 @@ function refreshComparison(focusSelector){
 }
 document.addEventListener('change',event=>{
  const el=event.target;if(state.route!=='language')return;
- if(el.matches('[data-comparison-sort]')){
-  const k=el.dataset.comparisonSort;comparisonSort.set(state.region+'|'+k,el.value);refreshComparison('[data-comparison-sort="'+k+'"]');
- }else if(el.matches('[data-trend-dimension]')){
+ if(el.matches('[data-trend-dimension]')){
   trendDimension=el.value;refreshComparison('[data-trend-dimension]');
  }else if(el.matches('[data-trend-series]')){
   const k=state.region+'|'+trendDimension,chosen=trendSelections.get(k)||new Set();
@@ -746,6 +760,11 @@ document.addEventListener('change',event=>{
  }
 });
 document.addEventListener('click',event=>{
+ const sortButton=event.target.closest('[data-comparison-header]');if(sortButton&&state.route==='language'){
+  const id=sortButton.dataset.comparisonHeader,old=comparisonSort.get(state.region)||'codebook';
+  const sequence=id==='name'?['name','name:desc','codebook']:[id+':desc',id+':asc','codebook'];
+  comparisonSort.set(state.region,sequence[(sequence.indexOf(old)+1)%sequence.length]);refreshComparison('[data-comparison-header="'+id+'"]');return;
+ }
  const b=event.target.closest('[data-trend-select]');if(!b||state.route!=='language')return;
  const [k,,section]=dimensions.find(d=>d[0]===trendDimension)||dimensions[0],key=state.region+'|'+k;
  const group=comparisonGroup(comparisonData(),k,section).group;
