@@ -851,3 +851,16 @@
  .coding-guide-panel .guide-example b{font-weight:650;font-size:13px;color:#345e40}
  .coding-guide-panel .guide-example span{font-size:14px}
 }
+
+@media(min-width:1280px){
+ #view .coding-guide-layout .reading-heading{min-height:0!important;padding:20px 0 9px!important;align-items:flex-end!important}
+ #view .coding-guide-layout .reading-heading .page-title{font-size:clamp(36px,3.05vw,52px)!important;line-height:1.04!important;margin:0 0 4px!important}
+ #view .coding-guide-layout .reading-heading .page-subtitle{font-size:14px!important;line-height:1.25!important}
+ #view .coding-guide-layout .reading-heading .reading-workbook-details{margin:0 0 1px auto;align-self:flex-end}
+ #view .coding-guide-layout .reading-date-strip{margin-bottom:6px}
+ #view .coding-guide-layout .reading-footnotes{margin-top:0}
+ #view:has(.coding-guide-layout)~.bottom-shell{flex-basis:72px}
+ #view:has(.coding-guide-layout)~.bottom-shell .dock-icon{height:35px;width:35px}
+ #view:has(.coding-guide-layout)~.bottom-shell .dock-caption{font-size:28px}
+ #view .coding-guide-layout .reading-annotations .reading-scroll{padding-right:3px}
+}
