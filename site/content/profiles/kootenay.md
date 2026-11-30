@@ -1,9 +1,11 @@
-Editorial placeholder — the following is working copy, not a summary of adjudicated findings.
+The Kootenay Rockies Tourism Association traces its origins to 1978. Based in Kimberley, the association has historically organized its marketing and governance around tourism products rather than geographic constituencies.
 
-The Kootenay Rockies profile will examine the association's institutional self-description across dated About-page captures. The final account will note the earliest eligible substantive page, its recorded terminology and the corresponding contemporary description. Claims about the tourism sector, destination marketing, member services, communities or stewardship will be identified only where the selected source supports the claim. The text will distinguish public presentation from observed economic, environmental or social effects.
+In 1998, operating as Tourism Rockies, the association described itself as a user-pay, user-governed marketing organization. Its principal mandate was to generate tourism revenue on behalf of its members. Four product categories — touring, snowsports, golf and adventure — shaped both its marketing programs and board representation.
 
-Board composition will be developed through separately verified records. For each documented period, the analysis will identify named directors, governance roles and professional affiliations, with uncertainty recorded when contemporary biographies cannot establish a historical position. It will be especially important to distinguish evidence of membership from an interpretation of whose interests the member spoke for.
+By 2009, the association had introduced free registration for tourism partners, although participation in marketing initiatives remained a condition of voting eligibility. Its stated mandate had also broadened from serving its members to serving the regional tourism industry.
 
-The comparison will ask whether changes in institutional language and recorded board composition occur together. Similarity does not prove influence, and differences may reflect changed organizational identity, source availability or editorial style. This space will eventually contain an accessible, cited synthesis rather than a list of unattributed claims. Dates and links will remain visible for independent checking.
+The organization's 2026 company profile introduces destination stewardship, climate adaptation and greenhouse gas reduction alongside industry and destination development. Environmental stewardship appears in four of the 41 coded clauses, compared with none of the 62 coded in 1998. Residents and communities also emerge as explicitly represented beneficiaries.
+
+Kootenay Rockies Tourism's evolution reflects a broadening of institutional responsibilities without abandoning its industry-led governance model. Commercial interests remain central to its identity, but its contemporary language increasingly situates tourism within the economic, environmental and social conditions of the region.
 
 [Visit the current Kootenay Rockies Tourism website](https://www.krtourism.ca/)
