@@ -699,7 +699,7 @@ function trends(){
  trendSelections.set(key,chosen);
  const controls='<div class="trend-controls"><label>Measure <select data-trend-dimension>'+dimensions.map(([v,l])=>'<option value="'+esc(v)+'"'+(v===k?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label><button type="button" data-trend-select="all">All series</button><button type="button" data-trend-select="none">Clear</button></div>';
  if(!observed.length)return controls+'<p class="lm-empty">No reviewed clauses for this region yet.</p>';
- const w=Math.max(760,years.length*75+100),h=370,left=57,right=w-30,top=22,bottom=312;
+ const w=Math.max(760,years.length*75+100),h=370,left=57,right=w-55,top=22,bottom=306;
  const min=years[0],max=years.at(-1),x=y=>min===max?(left+right)/2:left+(right-left)*(y-min)/(max-min),y=p=>bottom-(bottom-top)*p/100;
  const dash=['','8 3','3 3','10 3 2 3','2 3','12 4','5 2 1 2'];
  const series=group.filter(e=>chosen.has(e.id));
@@ -709,7 +709,7 @@ function trends(){
  years.forEach((yr,i)=>{
   const xx=x(yr),n=byYear.get(yr).length;
   svg+='<path class="trend-tick" d="M'+xx+' '+bottom+'v5"/>';
-  svg+='<text class="trend-axis" x="'+xx+'" y="'+(bottom+19+(i%2)*15)+'" text-anchor="middle">'+yr+'</text>';
+  svg+='<text class="trend-axis" x="'+xx+'" y="'+(bottom+19+(i%2)*18)+'" text-anchor="middle">'+yr+'</text><text class="trend-sample" x="'+xx+'" y="'+(bottom+32+(i%2)*18)+'" text-anchor="middle">'+(n?n+' reviewed':'Not coded')+'</text>';
   if(!n)svg+='<path class="trend-missing-line" d="M'+xx+' '+top+'V'+bottom+'"><title>'+yr+': not coded</title></path>';
  });
  series.forEach((e,i)=>{
