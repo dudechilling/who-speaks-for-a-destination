@@ -140,6 +140,15 @@ These dimensions guide interpretation of selected passages rather than adding co
 | `human_edited` | Human edited | A machine proposal reviewed and revised by the researcher. Example: Earl changed a proposed beneficiary after review. |
 | `machine_proposed` | Machine proposed | A machine proposal awaiting human review. Example: Codex proposed a process type; Earl has not reviewed it. |
 
+## Source scope and supplementary evidence
+
+- Include the substantive, page-specific institutional self-description and service narrative of the selected About-page capture. Exclude recurring site-wide headers, footers, navigation, legal notices and boilerplate from comparative clause counts, irrespective of subject matter or publication year.
+- Retain site-wide land acknowledgements and other relevant footer statements as separately labelled contextual discourse for qualitative CDA. Record their location and organizational attribution. A land acknowledgement incorporated into the substantive page narrative remains eligible under the ordinary clause rules.
+- Retain partner lists, logos, certification labels and similar non-clausal evidence separately for institutional profiles or governance analysis. Record displayed claims and affiliations without treating them as verified relationships, and without inventing grammatical processes. Page-specific prose describing those relationships remains eligible for clause coding.
+- Preserve excluded source material and apply the same scope rule to each RDMO and capture year. Exclude out-of-scope suggestions rather than deleting the original source. Supplementary evidence does not enter the denominator of reviewed clauses.
+
+*Scope clarification to v0.9; coding fields and category definitions are unchanged.*
+
 ## Clause boundary and review rules
 
 - Code one distinct grammatical process per clause, including relevant auxiliaries and non-finite markers. Separate coordinated, dependent and eligible embedded processes. Recover shared participants from context rather than extending selections unnecessarily.
