@@ -807,36 +807,47 @@ function trendGroup(model,k,section){
  const totals=counts(model.rs,k);
  return Object.values(catalog[section]||{}).filter(e=>e.id!=='not_expressed'&&totals[e.id]>0);
 }
-function trends(){
+function trendChartData(){
  const model=comparisonData(),{years:captures,byYear}=model;
- const dimension=dimensions.find(d=>d[0]===trendDimension)||dimensions[0], [k,title,section]=dimension;
+ const [k,title,section]=dimensions.find(d=>d[0]===trendDimension)||dimensions[0];
  const group=trendGroup(model,k,section),{annual}=comparisonGroup(model,k,section),observed=captures.filter(y=>byYear.get(y).length);
- const key=state.region+'|'+k,hidden=trendSelections.get(key)||new Set();
+ const hidden=trendSelections.get(state.region+'|'+k)||new Set();
  const series=group.filter(e=>!hidden.has(e.id));
- const controls='<div class="trend-controls"><div class="trend-measures" role="group" aria-label="Trend measure">'+dimensions.map(([v,l,,short])=>'<button type="button" data-trend-dimension="'+esc(v)+'" aria-pressed="'+(v===k)+'" title="'+esc(l)+'">'+esc(short||l)+'</button>').join('')+'</div><div class="trend-series-controls"><button type="button" data-trend-select="all">All series</button><button type="button" data-trend-select="none">Clear</button></div></div>';
- // The same observed corpus span is used across regions; missing years are never zeros.
  const corpusYears=data.docs.map(d=>d.year).filter(Number.isInteger);
- if(!corpusYears.length)return controls+'<p class="lm-empty">No dated captures are available.</p>';
- const min=Math.min(...corpusYears),max=Math.max(...corpusYears);
- const years=Array.from({length:max-min+1},(_,i)=>min+i);
- const w=Math.max(760,100+54*years.length),h=372,left=52,right=w-38,top=20,bottom=302;
+ const min=corpusYears.length?Math.min(...corpusYears):null,max=corpusYears.length?Math.max(...corpusYears):null;
+ const years=min===null?[]:Array.from({length:max-min+1},(_,i)=>min+i);
+ return {k,title,group,hidden,series,observed,annual,byYear,captures,years,min,max};
+}
+function trendSvg(model,w,h){
+ const {title,series,observed,annual,byYear,captures,years,min,max}=model;
+ const left=44,right=w-20,top=18,bottom=h-58,statusY=bottom+38;
  const x=yr=>min===max?(left+right)/2:left+(right-left)*(yr-min)/(max-min),y=p=>bottom-(bottom-top)*p/100;
- const dash=['','8 3','3 3','10 3 2 3','2 3','12 4','5 2 1 2'];
- let svg='<svg class="trend-svg" style="--trend-min:'+w+'px" viewBox="0 0 '+w+' '+h+'" role="group" aria-label="'+esc(title+' as a percentage of reviewed clauses by year. Focus or hover a point for its clause count.')+'"><title>'+esc(title)+'</title>';
- for(const p of [0,25,50,75,100])svg+='<path class="trend-grid" d="M'+left+' '+y(p)+'H'+right+'"/><text class="trend-axis" x="'+(left-10)+'" y="'+(y(p)+4)+'" text-anchor="end">'+p+'%</text>';
+ const step=min===max?40:(right-left)/(max-min);
+ // Preserve an annual scale. Prefer observed years over round-number ticks,
+ // then omit labels only when they would collide at the actual viewport width.
+ const labelled=[];
+ for(const yr of [...new Set([min,max,...captures,...years.filter(yr=>yr%5===0)])]){
+  if(labelled.every(other=>Math.abs(x(other)-x(yr))>=32))labelled.push(yr);
+ }
+ let svg='<svg class="trend-svg" viewBox="0 0 '+w+' '+h+'" role="group" aria-label="'+esc(title+' as a percentage of reviewed clauses by year. Focus or hover points and capture markers for details.')+'"><title>'+esc(title)+'</title>';
+ for(const p of [0,25,50,75,100])svg+='<path class="trend-grid" d="M'+left+' '+y(p)+'H'+right+'"/><text class="trend-axis" x="'+(left-9)+'" y="'+(y(p)+4)+'" text-anchor="end">'+p+'%</text>';
  years.forEach(yr=>{
   const xx=x(yr),captured=byYear.has(yr),n=byYear.get(yr)?.length||0;
-  const status=n?n+' reviewed':captured?'Not coded':'Not captured';
-  svg+='<path class="trend-tick" d="M'+xx+' '+bottom+'v5"/>';
-  svg+='<text class="trend-axis" x="'+xx+'" y="'+(bottom+19)+'" text-anchor="middle">'+yr+'</text><text class="trend-sample" data-trend-year="'+yr+'" data-capture-status="'+(n?'reviewed':captured?'uncoded':'uncaptured')+'" x="'+xx+'" y="'+(bottom+34)+'" text-anchor="middle"><title>'+yr+': '+status+'</title>'+(n?n+'<tspan x="'+xx+'" dy="11">reviewed</tspan>':'Not<tspan x="'+xx+'" dy="11">'+(captured?'coded':'captured')+'</tspan>')+'</text>';
-  if(!n)svg+='<path class="trend-missing-line" d="M'+xx+' '+top+'V'+bottom+'"'+(!captured?' opacity=".35"':'')+'><title>'+yr+': '+status+'</title></path>';
+  const status=n?n+' reviewed':captured?'Not coded':'Not captured',kind=n?'reviewed':captured?'uncoded':'uncaptured';
+  svg+='<path class="trend-tick'+(captured?' trend-tick-captured':'')+'" d="M'+xx+' '+bottom+'v'+(captured?5:3)+'"/>';
+  if(labelled.includes(yr))svg+='<text class="trend-axis trend-year-label'+(captured?' trend-year-captured':'')+'" data-axis-year="'+yr+'" x="'+xx+'" y="'+(bottom+18)+'" text-anchor="middle">'+yr+'</text>';
+  // Glyphs convey the three capture states without repeating text or
+  // implying that missing observations are zero-valued data points.
+  svg+='<g class="trend-sample" data-trend-status data-trend-year="'+yr+'" data-capture-status="'+kind+'" transform="translate('+xx+' '+statusY+')" tabindex="0" role="img" aria-label="'+esc(yr+': '+status)+'"><title>'+esc(yr+': '+status)+'</title><circle r="'+Math.min(9,Math.max(3,step/2))+'" fill="transparent"/>';
+  svg+=kind==='reviewed'?'<circle r="4" class="trend-status-reviewed"/>':kind==='uncoded'?'<circle r="3.8" class="trend-status-uncoded"/>':'<path d="M-2 0H2" class="trend-status-uncaptured"/>';
+  svg+='</g>';
  });
  const points=new Map();
- series.forEach((e,i)=>{
-  const color=hue(e.id),pattern=dash[i%dash.length],pts=observed.map(yr=>({yr,n:byYear.get(yr).length,count:annual.get(yr)[e.id]||0})).map(p=>({...p,pct:100*p.count/p.n}));
+ series.forEach(e=>{
+  const color=hue(e.id),pts=observed.map(yr=>({yr,n:byYear.get(yr).length,count:annual.get(yr)[e.id]||0})).map(p=>({...p,pct:100*p.count/p.n}));
   for(let j=1;j<pts.length;j++){
    const a=pts[j-1],b=pts[j],gap=b.yr-a.yr>1;
-   svg+='<path fill="none" stroke="'+color+'" stroke-width="2.6" stroke-linecap="round"'+(gap||pattern?' stroke-dasharray="'+(gap?'5 7':pattern)+'"':'')+' d="M'+x(a.yr)+' '+y(a.pct)+'L'+x(b.yr)+' '+y(b.pct)+'"/>';
+   svg+='<path class="trend-series-link'+(gap?' trend-gap-link':'')+'" fill="none" stroke="'+color+'" stroke-linecap="round" d="M'+x(a.yr)+' '+y(a.pct)+'L'+x(b.yr)+' '+y(b.pct)+'"/>';
   }
   pts.forEach(p=>{
    const id=p.yr+'|'+p.pct;let point=points.get(id);
@@ -846,12 +857,37 @@ function trends(){
  });
  for(const p of points.values()){
   const detail=p.yr+'\n'+p.labels.join('\n');
-  svg+='<circle class="trend-point" data-trend-point tabindex="0" role="img" aria-label="'+esc(detail)+'" cx="'+x(p.yr)+'" cy="'+y(p.pct)+'" r="4.8" fill="'+p.color+'" stroke="#f5f3e7" stroke-width="1.5"><title>'+esc(detail)+'</title></circle>';
+  svg+='<circle class="trend-point" data-trend-point tabindex="0" role="img" aria-label="'+esc(detail)+'" cx="'+x(p.yr)+'" cy="'+y(p.pct)+'" r="4.5" fill="'+p.color+'" stroke="#f5f3e7" stroke-width="1.4"><title>'+esc(detail)+'</title></circle>';
  }
- svg+='</svg>';
+ return svg+'</svg>';
+}
+function trends(model){
+ const {k,title,group,hidden,series,observed,years}=model;
+ const controls='<div class="trend-controls"><div class="trend-measures" role="group" aria-label="Trend measure">'+dimensions.map(([v,l,,short])=>'<button type="button" data-trend-dimension="'+esc(v)+'" aria-pressed="'+(v===k)+'" title="'+esc(l)+'">'+esc(short||l)+'</button>').join('')+'</div><div class="trend-series-controls"><button type="button" data-trend-select="all">All series</button><button type="button" data-trend-select="none">Clear</button></div></div>';
+ if(!years.length)return controls+'<p class="lm-empty">No dated captures are available.</p>';
  const legend='<div class="trend-legend" role="group" aria-label="Visible series">'+group.map(e=>'<label><input type="checkbox" data-trend-series="'+esc(e.id)+'"'+(!hidden.has(e.id)?' checked':'')+'><i style="background:'+hue(e.id)+'" aria-hidden="true"></i><span>'+esc(e.label)+'</span></label>').join('')+(!group.length?'<p class="lm-empty">No categories coded for this measure yet.</p>':'')+'</div>';
- const note='<p class="comparison-note comparison-key comparison-footnote trend-footnote">Share of reviewed clauses. Not captured = no source capture in the active corpus; Not coded = a capture without reviewed clauses. Dotted links span missing observations, not estimated values. Hover or focus a dot for exact counts.</p>';
- return controls+'<div class="trend-layout"><div class="trend-plot" tabindex="0" role="region" aria-label="Scrollable trend chart">'+svg+(!observed.length?'<p class="lm-empty">No reviewed clauses for this region yet.</p>':!series.length&&group.length?'<p class="lm-empty">Select series to display.</p>':'')+'</div>'+legend+'</div>'+note+'<div class="trend-tooltip" role="tooltip" hidden></div>';
+ const empty=!observed.length?'No reviewed clauses for this region yet.':!series.length&&group.length?'Select series to display.':'';
+ const statusKey='<div class="trend-status-key" aria-label="Capture status"><b>Capture status</b><span><i class="trend-key-reviewed" aria-hidden="true"></i>Coded</span><span><i class="trend-key-uncoded" aria-hidden="true"></i>Not coded</span><span><i class="trend-key-uncaptured" aria-hidden="true"></i>Not captured</span></div>';
+ const note='<p class="comparison-note comparison-key comparison-footnote trend-footnote">Share of reviewed clauses. Dashed links span gaps in the evidence, not estimated values. Hover or focus a point for exact counts, or a capture marker for its status.</p>';
+ return controls+'<div class="trend-layout">'+legend+'<div class="trend-plot" role="region" aria-label="Trend chart">'+trendSvg(model,1000,340)+(empty?'<p class="trend-empty">'+esc(empty)+'</p>':'')+'</div>'+statusKey+'</div>'+note+'<div class="trend-tooltip" role="tooltip" hidden></div>';
+}
+let trendObserver=null;
+function fitTrendPlot(plot,model){
+ if(!plot)return;
+ let size='';
+ const draw=()=>{
+  if(!plot.isConnected)return;
+  const w=plot.clientWidth,h=plot.clientHeight;
+  if(w<180||h<120||size===w+'x'+h)return;
+  size=w+'x'+h;
+  const active=document.activeElement,svg=plot.querySelector('svg'),focused=svg?.contains(active)?active.getAttribute('aria-label'):null;
+  const template=document.createElement('template');template.innerHTML=trendSvg(model,w,h);
+  svg?.replaceWith(template.content.firstElementChild);
+  hideTrendPoint();
+  if(focused)[...plot.querySelectorAll('[data-trend-point],[data-trend-status]')].find(n=>n.getAttribute('aria-label')===focused)?.focus({preventScroll:true});
+ };
+ draw();
+ trendObserver=new ResizeObserver(draw);trendObserver.observe(plot);
 }
 function showTrendPoint(point){
  const tip=document.querySelector('.trend-tooltip');if(!tip||!point)return;
@@ -861,18 +897,23 @@ function showTrendPoint(point){
  tip.style.top=Math.max(8,r.top>=t.height+12?r.top-t.height-8:Math.min(innerHeight-t.height-8,r.bottom+8))+'px';
 }
 function hideTrendPoint(){const tip=document.querySelector('.trend-tooltip');if(tip)tip.hidden=true;}
-document.addEventListener('pointerover',e=>{const p=e.target.closest?.('[data-trend-point]');if(p)showTrendPoint(p);});
-document.addEventListener('pointerout',e=>{if(e.target.closest?.('[data-trend-point]'))hideTrendPoint();});
-document.addEventListener('focusin',e=>{const p=e.target.closest?.('[data-trend-point]');if(p)showTrendPoint(p);});
-document.addEventListener('focusout',e=>{if(e.target.closest?.('[data-trend-point]'))hideTrendPoint();});
+const trendTarget='[data-trend-point],[data-trend-status]';
+document.addEventListener('pointerover',e=>{const p=e.target.closest?.(trendTarget);if(p)showTrendPoint(p);});
+document.addEventListener('pointerout',e=>{if(e.target.closest?.(trendTarget))hideTrendPoint();});
+document.addEventListener('focusin',e=>{const p=e.target.closest?.(trendTarget);if(p)showTrendPoint(p);});
+document.addEventListener('focusout',e=>{if(e.target.closest?.(trendTarget))hideTrendPoint();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTrendPoint();});
 document.addEventListener('scroll',hideTrendPoint,true);
 function refreshComparison(focusSelector){
+ trendObserver?.disconnect();trendObserver=null;
  const panel=document.querySelector('.lm-table-view .lm-surface-body');if(!panel)return;
- const scroller=panel.querySelector('.comparison-scroll,.trend-plot'),top=scroller?.scrollTop||0,left=scroller?.scrollLeft||0;
+ const scroller=panel.querySelector('.comparison-scroll,.trend-layout'),top=scroller?.scrollTop||0,left=scroller?.scrollLeft||0;
  const trend=window.LanguageMatrix?.ui.view==='trends';
  panel.classList.add('comparison-body');panel.classList.toggle('trend-body',trend);
- panel.innerHTML=trend?trends():tables();
- const next=panel.querySelector('.comparison-scroll,.trend-plot');if(next){next.scrollTop=top;next.scrollLeft=left;}
+ const model=trend?trendChartData():null;
+ panel.innerHTML=trend?trends(model):tables();
+ const next=panel.querySelector('.comparison-scroll,.trend-layout');if(next){next.scrollTop=top;next.scrollLeft=left;}
+ if(trend)fitTrendPlot(panel.querySelector('.trend-plot'),model);
  if(focusSelector)panel.querySelector(focusSelector)?.focus({preventScroll:true});
 }
 document.addEventListener('change',event=>{
@@ -889,7 +930,7 @@ document.addEventListener('click',event=>{
   const sequence=id==='name'?['name','name:desc','codebook']:[id+':desc',id+':asc','codebook'];
   comparisonSort.set(state.region,sequence[(sequence.indexOf(old)+1)%sequence.length]);refreshComparison('[data-comparison-header="'+id+'"]');return;
  }
- const point=event.target.closest('[data-trend-point]');if(point){showTrendPoint(point);return;}
+ const point=event.target.closest(trendTarget);if(point){showTrendPoint(point);return;}
  const measure=event.target.closest('[data-trend-dimension]');
  if(measure&&state.route==='language'){
   trendDimension=measure.dataset.trendDimension;refreshComparison('[data-trend-dimension="'+trendDimension+'"]');return;

@@ -30,6 +30,45 @@ const out=process.env.CLAUSE_QA_DIR||'/tmp';
  const originalRange=await source.evaluate(n=>{const r=document.createRange();r.selectNodeContents(n);return r.toString();});
  assert.equal(originalRange,'and consists of: '+items.join(' '));
  await live.screenshot({path:path.join(out,'thompson-2002-list-coding.png')});
+ // Exercise Trends using the published, researcher-reviewed dataset rather
+ // than only the older coding fixture. Check both fit and actual interactions.
+ await live.locator('.reading-workbook-details summary').click();await live.locator('[data-manual-mode]').click();
+ await live.locator('[data-region="island"]').first().click();
+ await live.locator('[data-language-view="trends"]').click();
+ await live.locator('.trend-point').first().waitFor();
+ const fit=async(width,height)=>{
+  await live.setViewportSize({width,height});
+  await live.waitForFunction(()=>{
+   const plot=document.querySelector('.trend-plot'),svg=plot?.querySelector('svg');
+   if(!svg)return false;
+   const v=svg.viewBox.baseVal;
+   return Math.abs(v.width-plot.clientWidth)<2&&Math.abs(v.height-plot.clientHeight)<2;
+  });
+  const layout=await live.locator('.trend-layout').evaluate(n=>{
+   const chart=n.querySelector('.trend-plot'),legend=n.querySelector('.trend-legend'),svg=chart.querySelector('svg'),key=n.querySelector('.trend-status-key');
+   const p=chart.getBoundingClientRect(),l=legend.getBoundingClientRect(),s=svg.getBoundingClientRect(),k=key.getBoundingClientRect(),b=n.getBoundingClientRect();
+   const marks=[...svg.querySelectorAll('[data-trend-year]')],ys=marks.map(m=>Number(m.dataset.trendYear));
+   const allVisible=marks.every(m=>{const r=m.getBoundingClientRect();return r.left>=p.left-1&&r.right<=p.right+1});
+   const labels=[...svg.querySelectorAll('[data-axis-year]')].sort((a,b)=>Number(a.dataset.axisYear)-Number(b.dataset.axisYear));
+   const boxes=labels.map(m=>m.getBoundingClientRect());
+   return {width:p.width,fit:chart.scrollWidth<=chart.clientWidth+1&&n.scrollWidth<=n.clientWidth+1&&s.width>=p.width-3&&p.width>=b.width-20,legendAbove:l.bottom<=p.top+1,stripBelow:k.top>=p.bottom-1,allVisible,annual:ys.length===ys.at(-1)-ys[0]+1&&ys.every((y,i)=>y===ys[0]+i),labelOverlap:boxes.some((r,i)=>i&&r.left<boxes[i-1].right),missingText:[...svg.querySelectorAll('text')].some(t=>/Not captured|Not coded/i.test(t.textContent)),captureLabels:marks.filter(m=>m.dataset.captureStatus!=='uncaptured').every(m=>labels.some(l=>l.dataset.axisYear===m.dataset.trendYear)),footnote:n.nextElementSibling?.classList.contains('trend-footnote')};
+  });
+  console.log('TRENDS FIT',width,height,layout);
+  assert.ok(layout.fit&&layout.legendAbove&&layout.stripBelow&&layout.allVisible&&layout.annual&&!layout.labelOverlap&&!layout.missingText&&layout.footnote,JSON.stringify(layout));
+  if(width>=1440)assert.ok(layout.captureLabels,'Every actual capture year should be labelled on a wide desktop');
+ };
+ await fit(1666,840);
+ await live.locator('[data-capture-status="uncaptured"]').first().hover();
+ assert.match(await live.locator('.trend-tooltip').innerText(),/Not captured/);
+ await live.locator('.trend-point').first().focus();
+ assert.match(await live.locator('.trend-tooltip').innerText(),/\d+\/\d+ reviewed/);
+ await live.keyboard.press('Escape');assert.equal(await live.locator('.trend-tooltip').isVisible(),false);
+ await live.locator('[data-trend-select="none"]').click();assert.equal(await live.locator('.trend-point').count(),0);
+ await live.locator('[data-trend-select="all"]').click();assert.ok(await live.locator('.trend-point').count()>0);
+ await live.screenshot({path:path.join(out,'trends-live-wide.png')});
+ await fit(1024,700);await live.screenshot({path:path.join(out,'trends-live-laptop.png')});
+ await fit(390,844);await live.locator('.trend-plot').scrollIntoViewIfNeeded();
+ await live.screenshot({path:path.join(out,'trends-live-mobile.png')});
  await actual.close();
  const fixture=process.env.QA_BASELINE_XLSX;
  const useFixture=async c=>{if(fixture)await c.route(/\/data\/language\.xlsx(?:\?.*)?$/,r=>r.fulfill({path:fixture,contentType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));};
@@ -319,7 +358,7 @@ const out=process.env.CLAUSE_QA_DIR||'/tmp';
  await p.locator('[data-trend-dimension="process_type"]').click();
  assert.equal(await p.locator('[data-trend-dimension="process_type"]').getAttribute('aria-pressed'),'true');
  assert.ok(await p.locator('[data-trend-series]').evaluateAll(nodes=>nodes.every(n=>n.checked)));
- assert.equal(await p.locator('.trend-svg .trend-sample').evaluateAll(nodes=>new Set(nodes.map(n=>n.getAttribute('y'))).size),1,'Sample labels must share one baseline');
+ assert.equal(await p.locator('.trend-svg .trend-sample').evaluateAll(nodes=>new Set(nodes.map(n=>n.transform.baseVal.getItem(0).matrix.f)).size),1,'Capture markers must share one baseline');
  await p.screenshot({path:path.join(out,'trends.png')});
  await p.locator('[data-language-view="timeline"]').click();
  await p.locator('.reading-workbook-details summary').click();const dl=p.waitForEvent('download');await p.locator('[data-export-xlsx]').first().click();const file=await dl;
