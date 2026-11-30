@@ -1,9 +1,18 @@
-Editorial placeholder — this entry will become a source-based history of institutional language and recorded governance.
+The Northern British Columbia Tourism Association (NBCTA) traces its origins to 1976, when tourism businesses along the Yellowhead Highway banded together to attract visitors. Originally based in Smithers, the organization expanded to encompass northern B.C., from Haida Gwaii to the Alberta border.
 
-The Northern BC profile will introduce the association through its oldest eligible substantive About page and its contemporary counterpart. The final text will identify how each page names the organization, describes its area of work and presents the groups served by tourism activity. Descriptions of marketing, regional development, stakeholder engagement and stewardship will be read as public claims, not as independent confirmation of their success. Page dates will be identified as capture dates where publication dates remain unknown.
+In 2000, NBCTA described its mandate as generating tourism revenue through cost-effective marketing initiatives developed in partnership with its members. By 2006, the association characterized itself as stakeholder-governed, although its stated commercial and promotional objectives remained largely unchanged.
 
-A parallel governance account will identify the board members documented for each period, distinguish formal positions from professional affiliations and record the sources used to establish those details. References to communities, operators and Indigenous partners in public text will not automatically count as evidence of seats or decision-making power. Any connection between changing language and changing board membership will require explicit comparison of both datasets.
+Its 2026 About page defines stakeholders more broadly, encompassing communities, businesses and operators involved in regional tourism with registration available at no cost. The association also describes responsibilities in destination development, sustainable business practices, responsible travel and Indigenous tourism.
 
-The completed profile will state where organizational continuity is supported, where the public record is incomplete and how much the researcher can reasonably infer. The purpose is to provide historical context for the language and governance viewers without filling documentary gaps with assumptions.
+Residents and communities appear as represented beneficiaries in six of the 35 coded clauses in 2026, compared with none of the 17 clauses coded in 2000. Environmental stewardship also emerges as an institutional priority, while destination marketing and industry development remain prominent.
 
-[Visit the current Northern BC Tourism Association website](https://www.travelnbc.com/)
+NBCTA's evolution illustrates an expansion in both its stated responsibilities and the interests it acknowledges. Its contemporary governance description, however, retains a distinction between its broadly defined stakeholders and a board elected by the tourism industry.
+
+## Sources
+
+- [NBCTA — archived Our Organization page (April 19, 2000)](https://web.archive.org/web/20000419212950id_/http://nbctourism.com/aboutus/index.html)
+- [NBCTA — archived Organization Information page (March 26, 2006)](https://web.archive.org/web/20060326102611/http://www.nbctourism.com/stakeholders/about)
+- [Northern BC Tourism — archived About page (May 4, 2012)](https://web.archive.org/web/20120504232355/http://www.travelnbc.com/about/)
+- [Northern BC Tourism — About Us](https://www.travelnbc.com/about-us/)
+
+[Visit the current Northern BC Tourism website](https://www.travelnbc.com/)
