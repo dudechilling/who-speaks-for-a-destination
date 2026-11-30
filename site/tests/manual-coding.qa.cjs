@@ -66,8 +66,36 @@ const out=process.env.CLAUSE_QA_DIR||'/tmp';
  await live.locator('[data-trend-select="none"]').click();assert.equal(await live.locator('.trend-point').count(),0);
  await live.locator('[data-trend-select="all"]').click();assert.ok(await live.locator('.trend-point').count()>0);
  await live.screenshot({path:path.join(out,'trends-live-wide.png')});
- await fit(1024,700);await live.screenshot({path:path.join(out,'trends-live-laptop.png')});
+ // Exercise the rightmost priority point, including edge placement,
+ // natural width, clipping, and the actual tooltip content.
+ await live.locator('[data-trend-dimension="institutional_priority"]').click();
+ const edge=live.locator('[data-trend-point][aria-label^="2026"]').first();
+ const environmental=live.locator('[data-trend-point][aria-label^="2026"][aria-label*="Environmental stewardship"]').first();
+ const target=await environmental.count()?environmental:edge;
+ const callout=async(point,method='hover')=>{
+  await point.scrollIntoViewIfNeeded();
+  if(method==='focus')await point.focus();else await point.hover();
+  const tip=live.locator('.trend-tooltip');await tip.waitFor({state:'visible'});
+  const label=await point.getAttribute('aria-label');
+  assert.match(await tip.innerText(),/\d+\/\d+ reviewed/);
+  assert.equal(await tip.locator('strong').innerText(),label.split('\n')[0]);
+  const bounds=await tip.evaluate(n=>{
+   const r=n.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=document.documentElement.clientHeight;
+   return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height,vw,vh,portal:n.parentElement===document.body,contentFits:n.scrollWidth<=n.clientWidth+1,valuesFit:[...n.querySelectorAll('.trend-tooltip-value')].every(v=>v.getBoundingClientRect().right<=r.right)};
+  });
+  console.log('TREND CALLOUT',JSON.stringify(bounds));
+  assert.ok(bounds.portal&&bounds.left>=8&&bounds.top>=8&&bounds.right<=bounds.vw-8&&bounds.bottom<=bounds.vh-8&&bounds.contentFits&&bounds.valuesFit&&bounds.width>150,JSON.stringify(bounds));
+ };
+ await callout(target);
+ await live.screenshot({path:path.join(out,'trend-callout-desktop.png')});
+ await live.keyboard.press('Escape');
+ await fit(1024,700);await callout(target);
+ await live.screenshot({path:path.join(out,'trend-callout-laptop.png')});
+ await live.keyboard.press('Escape');
  await fit(390,844);await live.locator('.trend-plot').scrollIntoViewIfNeeded();
+ await callout(target,'focus');
+ await live.screenshot({path:path.join(out,'trend-callout-mobile.png')});
+ await live.keyboard.press('Escape');
  await live.screenshot({path:path.join(out,'trends-live-mobile.png')});
  await actual.close();
  const fixture=process.env.QA_BASELINE_XLSX;

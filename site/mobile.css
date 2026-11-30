@@ -985,7 +985,12 @@
 .trend-measures button:focus-visible,.trend-point:focus-visible{outline:2px solid #93513c;outline-offset:3px}
 .trend-point{cursor:help}
 .trend-point:hover,.trend-point:focus{stroke:#263e31;stroke-width:2.5}
-.trend-tooltip{position:fixed;z-index:100;pointer-events:none;white-space:pre-line;max-width:min(320px,calc(100vw - 16px));padding:8px 11px;border:1px solid #779574;border-radius:4px;background:#f5f5ea;color:#294735;font:12px/1.45 var(--sans);box-shadow:0 4px 14px #29473525}
+.trend-tooltip{position:fixed;z-index:1000;top:0;left:0;pointer-events:none;box-sizing:border-box;width:max-content;max-width:min(380px,calc(100vw - 20px));padding:9px 12px;border:1px solid #779574;border-radius:4px;background:#f5f5ea;color:#294735;font:13px/1.4 var(--sans);box-shadow:0 4px 14px #29473525}
+.trend-tooltip strong{display:block;margin:0 0 4px;font-weight:700}
+.trend-tooltip-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:12px}
+.trend-tooltip-row+.trend-tooltip-row{margin-top:4px}
+.trend-tooltip-row span:first-child{overflow-wrap:anywhere}
+.trend-tooltip-value{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
 .trend-tooltip[hidden]{display:none}
 .trend-footnote{flex:none}
 .guide-worked-examples{margin-top:12px;border-top:1px solid #aebfa4;padding-top:10px}

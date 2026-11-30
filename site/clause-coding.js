@@ -838,7 +838,7 @@ function trendSvg(model,w,h){
   if(labelled.includes(yr))svg+='<text class="trend-axis trend-year-label'+(captured?' trend-year-captured':'')+'" data-axis-year="'+yr+'" x="'+xx+'" y="'+(bottom+18)+'" text-anchor="middle">'+yr+'</text>';
   // Glyphs convey the three capture states without repeating text or
   // implying that missing observations are zero-valued data points.
-  svg+='<g class="trend-sample" data-trend-status data-trend-year="'+yr+'" data-capture-status="'+kind+'" transform="translate('+xx+' '+statusY+')" tabindex="0" role="img" aria-label="'+esc(yr+': '+status)+'"><title>'+esc(yr+': '+status)+'</title><circle r="'+Math.min(9,Math.max(3,step/2))+'" fill="transparent"/>';
+  svg+='<g class="trend-sample" data-trend-status data-trend-year="'+yr+'" data-capture-status="'+kind+'" transform="translate('+xx+' '+statusY+')" tabindex="0" role="img" aria-label="'+esc(yr+': '+status)+'"><circle r="+Math.min(9,Math.max(3,step/2))+'" fill="transparent"/>';
   svg+=kind==='reviewed'?'<circle r="4" class="trend-status-reviewed"/>':kind==='uncoded'?'<circle r="3.8" class="trend-status-uncoded"/>':'<path d="M-2 0H2" class="trend-status-uncaptured"/>';
   svg+='</g>';
  });
@@ -857,7 +857,7 @@ function trendSvg(model,w,h){
  });
  for(const p of points.values()){
   const detail=p.yr+'\n'+p.labels.join('\n');
-  svg+='<circle class="trend-point" data-trend-point tabindex="0" role="img" aria-label="'+esc(detail)+'" cx="'+x(p.yr)+'" cy="'+y(p.pct)+'" r="4.5" fill="'+p.color+'" stroke="#f5f3e7" stroke-width="1.4"><title>'+esc(detail)+'</title></circle>';
+  svg+='<circle class="trend-point" data-trend-point tabindex="0" role="img" aria-label="'+esc(detail)+'" cx="'+x(p.yr)+'" cy="'+y(p.pct)+'" r="4.5" fill="'+p.color+'" stroke="#f5f3e7" stroke-width="1.4"></circle>';
  }
  return svg+'</svg>';
 }
@@ -869,7 +869,7 @@ function trends(model){
  const empty=!observed.length?'No reviewed clauses for this region yet.':!series.length&&group.length?'Select series to display.':'';
  const statusKey='<div class="trend-status-key" aria-label="Capture status"><b>Capture status</b><span><i class="trend-key-reviewed" aria-hidden="true"></i>Coded</span><span><i class="trend-key-uncoded" aria-hidden="true"></i>Not coded</span><span><i class="trend-key-uncaptured" aria-hidden="true"></i>Not captured</span></div>';
  const note='<p class="comparison-note comparison-key comparison-footnote trend-footnote">Share of reviewed clauses. Dashed links span gaps in the evidence, not estimated values. Hover or focus a point for exact counts, or a capture marker for its status.</p>';
- return controls+'<div class="trend-layout">'+legend+'<div class="trend-plot" role="region" aria-label="Trend chart">'+trendSvg(model,1000,340)+(empty?'<p class="trend-empty">'+esc(empty)+'</p>':'')+'</div>'+statusKey+'</div>'+note+'<div class="trend-tooltip" role="tooltip" hidden></div>';
+ return controls+'<div class="trend-layout">'+legend+'<div class="trend-plot" role="region" aria-label="Trend chart">'+trendSvg(model,1000,340)+(empty?'<p class="trend-empty">'+esc(empty)+'</p>':'')+'</div>'+statusKey+'</div>'+note;
 }
 let trendObserver=null;
 function fitTrendPlot(plot,model){
@@ -889,22 +889,54 @@ function fitTrendPlot(plot,model){
  draw();
  trendObserver=new ResizeObserver(draw);trendObserver.observe(plot);
 }
+// Render outside the chart's clipped/animated ancestors, then measure
+// at natural width before positioning in viewport coordinates.
+let trendTooltip=null;
 function showTrendPoint(point){
- const tip=document.querySelector('.trend-tooltip');if(!tip||!point)return;
- tip.textContent=point.getAttribute('aria-label');tip.hidden=false;
- const r=point.getBoundingClientRect(),t=tip.getBoundingClientRect();
- tip.style.left=Math.max(8,Math.min(innerWidth-t.width-8,r.left+r.width/2-t.width/2))+'px';
- tip.style.top=Math.max(8,r.top>=t.height+12?r.top-t.height-8:Math.min(innerHeight-t.height-8,r.bottom+8))+'px';
+ if(!point?.isConnected)return;
+ const detail=point.getAttribute('aria-label');if(!detail)return;
+ if(!trendTooltip?.isConnected){
+  trendTooltip=document.createElement('div');
+  trendTooltip.className='trend-tooltip';trendTooltip.setAttribute('role','tooltip');
+  trendTooltip.hidden=true;document.body.append(trendTooltip);
+ }
+ const tip=trendTooltip,lines=detail.split('\n'),title=document.createElement('strong');
+ const status=lines.length===1?lines[0].match(/^(\d{4}): (.+)$/):null;
+ title.textContent=status?status[1]:lines.shift();
+ tip.replaceChildren(title);
+ if(status){const line=document.createElement('div');line.textContent=status[2];tip.append(line);}
+ else for(const text of lines){
+  const row=document.createElement('div'),match=text.match(/^(.*): (\d+\/\d+ reviewed \(\d+%\))$/);
+  row.className='trend-tooltip-row';
+  if(match){const label=document.createElement('span'),value=document.createElement('span');label.textContent=match[1];value.className='trend-tooltip-value';value.textContent=match[2];row.append(label,value);}
+  else row.textContent=text;
+  tip.append(row);
+ }
+ const vw=document.documentElement.clientWidth,vh=document.documentElement.clientHeight,pad=10,gap=10;
+ tip.style.left='0px';tip.style.top='0px';
+ tip.style.visibility='hidden';tip.hidden=false;
+ const r=point.getBoundingClientRect(),t=tip.getBoundingClientRect(),panel=point.closest('.lm-surface')?.getBoundingClientRect();
+ const cardLeft=Math.max(pad,(panel?.left??0)+pad),cardRight=Math.min(vw-pad,(panel?.right??vw)-pad);
+ const leftBound=cardRight-cardLeft>=t.width?cardLeft:pad,rightBound=cardRight-cardLeft>=t.width?cardRight:vw-pad;
+ const left=Math.max(leftBound,Math.min(rightBound-t.width,r.left+r.width/2-t.width/2));
+ const above=r.top-gap-t.height,below=r.bottom+gap;
+ const top=above>=pad?above:below+t.height<=vh-pad?below:Math.max(pad,Math.min(vh-t.height-pad,above));
+ tip.style.left=Math.round(left)+'px';tip.style.top=Math.round(top)+'px';
+ tip.style.visibility='visible';
 }
-function hideTrendPoint(){const tip=document.querySelector('.trend-tooltip');if(tip)tip.hidden=true;}
+function hideTrendPoint(){if(trendTooltip)trendTooltip.hidden=true;}
 const trendTarget='[data-trend-point],[data-trend-status]';
 document.addEventListener('pointerover',e=>{const p=e.target.closest?.(trendTarget);if(p)showTrendPoint(p);});
-document.addEventListener('pointerout',e=>{if(e.target.closest?.(trendTarget))hideTrendPoint();});
+document.addEventListener('pointerout',e=>{const p=e.target.closest?.(trendTarget);if(p&&e.relatedTarget?.closest?.(trendTarget)!==p)hideTrendPoint();});
 document.addEventListener('focusin',e=>{const p=e.target.closest?.(trendTarget);if(p)showTrendPoint(p);});
 document.addEventListener('focusout',e=>{if(e.target.closest?.(trendTarget))hideTrendPoint();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTrendPoint();});
 document.addEventListener('scroll',hideTrendPoint,true);
+window.addEventListener('resize',hideTrendPoint);
+window.addEventListener('hashchange',hideTrendPoint);
+document.addEventListener('pointerdown',e=>{if(!e.target.closest?.(trendTarget))hideTrendPoint();});
 function refreshComparison(focusSelector){
+ hideTrendPoint();
  trendObserver?.disconnect();trendObserver=null;
  const panel=document.querySelector('.lm-table-view .lm-surface-body');if(!panel)return;
  const scroller=panel.querySelector('.comparison-scroll,.trend-layout'),top=scroller?.scrollTop||0,left=scroller?.scrollLeft||0;
