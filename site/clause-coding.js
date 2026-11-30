@@ -131,7 +131,7 @@ function updateWorkflowStatus(){
   let detail=menu.querySelector('.workbook-change-status');
   if(!detail){detail=document.createElement('p');detail.className='workbook-change-status';detail.setAttribute('role','status');menu.querySelector('strong')?.after(detail);}
   detail.dataset.workbookState=mode;
-  detail.textContent=mode==='dirty'?'Browser-local changes not yet exported. Download the complete XLSX to retain them.':mode==='exported'?'Export initiated for current edits. Check the downloaded file; changes remain local, not published.':mode==='storage-error'?'Browser storage failed. Export immediately before leaving or refreshing.':'Using the '+(origin==='Imported'?'imported':'GitHub')+' workbook. No outstanding local edits detected.';
+  detail.textContent=mode==='dirty'?'Unsaved to XLSX. Export to retain edits.':mode==='exported'?'Check your download. Not published.':mode==='storage-error'?'Storage failed. Export immediately.':'Using '+(origin==='Imported'?'imported':'GitHub')+' workbook.';
  }
  for(const button of document.querySelectorAll('.reading-date-strip [data-year]')){
   if(!enabled){delete button.dataset.pageStatus;button.removeAttribute('title');button.removeAttribute('aria-label');continue;}
@@ -569,6 +569,7 @@ function refresh(left=false){
  closeCodingHelp();
  const panel=document.querySelector('.reading-language .reading-annotations'),body=panel?.querySelector('.reading-scroll');if(!body)return;
  const y=body.scrollTop;body.innerHTML=annotations();body.scrollTop=y;
+ const heading=panel.querySelector('header h2');if(heading){let number=heading.querySelector('.clause-position');const r=current(),rs=records();if(enabled&&r){if(!number){number=document.createElement('small');number.className='clause-position';heading.append(number);}number.textContent='Clause '+(rs.findIndex(x=>x.clause_id===r.clause_id)+1)+' of '+rs.length;}else number?.remove();}
  const h=panel.querySelector('header>span');if(h){h.classList.toggle('analysis-detail-nav',!enabled&&!!current());if(!enabled&&current())h.innerHTML='<button type="button" class="analysis-back" data-manual-action="overview" aria-label="Return to clause analysis overview">Overview</button>';else h.textContent=enabled?'Coding mode':'Overview';}
  if(left){const l=document.querySelector('.reading-language .reading-about .reading-scroll');if(l){const top=l.scrollTop;const rec=readingRecords(state.region,state.year);l.innerHTML=readingHighlightRows(rec.clauses,null,false);l.scrollTop=top;}}
  syncGuidePanel();lensToolbar();updateButtons();updateWorkflowStatus();
@@ -646,27 +647,110 @@ function writeToWorkbook(wb){
  const completed=new Map(data.docs.map(d=>pageProgress(d.id)).filter(p=>p.complete).map(p=>[p.id,p.mark]));
  window.LanguageWorkbook.writeCompletion(XLSX,wb,completed);
 }
-function tables(){
+const comparisonSort=new Map();
+let trendDimension='represented_beneficiary';
+const trendSelections=new Map();
+function comparisonData(){
  const years=regionYears(),rs=all().filter(r=>blockFor(r)?.region===state.region&&coded(r));
  const byYear=new Map(years.map(y=>[y,rs.filter(r=>blockFor(r)?.year===y)]));
+ return {years,rs,byYear};
+}
+function comparisonGroup(model,k,section){
+ const totals=counts(model.rs,k),group=Object.values(catalog[section]||{}).filter(e=>totals[e.id]);
+ const annual=new Map(model.years.map(y=>[y,counts(model.byYear.get(y),k)]));
+ const key=state.region+'|'+k,sort=comparisonSort.get(key)||'codebook';
+ const [year,direction]=sort.split(':');
+ if(sort==='name')group.sort((a,b)=>a.label.localeCompare(b.label));
+ else if(model.years.includes(Number(year))&&model.byYear.get(Number(year)).length){
+  const m=annual.get(Number(year)),sign=direction==='asc'?1:-1;
+  group.sort((a,b)=>sign*((m[a.id]||0)-(m[b.id]||0))||a.label.localeCompare(b.label));
+ }
+ return {group,annual,sort};
+}
+function tables(){
+ const model=comparisonData(),{years,byYear}=model;
  const cols='<colgroup><col class="lm-theme-column">'+years.map(()=>'<col class="lm-year-column">').join('')+'</colgroup>';
  const head='<thead><tr><th scope="col">Category</th>'+years.map(y=>'<th scope="col"><span class="comparison-year">'+y+'</span><small class="comparison-sample">'+(byYear.get(y).length?byYear.get(y).length+' reviewed':'Not coded')+'</small></th>').join('')+'</tr></thead>';
  let body='';
  for(const [k,title,section] of dimensions){
-  const totals=counts(rs,k),group=Object.values(catalog[section]||{}).filter(e=>totals[e.id]);
+  const {group,annual,sort}=comparisonGroup(model,k,section);
   if(!group.length)continue;
-  const annual=new Map(years.map(y=>[y,counts(byYear.get(y),k)]));
-  body+='<tbody class="comparison-group"><tr class="comparison-section"><th scope="rowgroup" colspan="'+(years.length+1)+'">'+esc(title)+'</th></tr>'+
+  const options=[['codebook','Codebook order'],['name','Category A–Z'],...years.filter(y=>byYear.get(y).length).flatMap(y=>[[y+':desc',y+' · highest first'],[y+':asc',y+' · lowest first']])];
+  const control='<label class="comparison-sort">Sort <select data-comparison-sort="'+esc(k)+'" aria-label="Sort '+esc(title)+'">'+options.map(([v,l])=>'<option value="'+esc(v)+'"'+(v===sort?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>';
+  body+='<tbody class="comparison-group"><tr class="comparison-section"><th scope="rowgroup" colspan="'+(years.length+1)+'"><div class="comparison-section-inner"><span>'+esc(title)+'</span>'+control+'</div></th></tr>'+
    group.map(e=>'<tr><th scope="row"><span class="comparison-category"><i aria-hidden="true" style="background:'+hue(e.id)+'"></i><span>'+esc(e.label)+'</span></span></th>'+years.map(y=>{
     const n=byYear.get(y).length;
     if(!n)return '<td class="comparison-missing"><span aria-label="Not coded">—</span></td>';
     const value=annual.get(y)[e.id]||0,pct=100*value/n;
-    return '<td class="comparison-value" title="'+esc(e.label+': '+value+' of '+n+' reviewed clauses ('+Math.round(pct)+'%)')+'"><div class="comparison-number"><b>'+value+'</b><span>'+Math.round(pct)+'%</span></div><div class="comparison-track" aria-hidden="true"><span style="width:'+pct+'%;background:'+hue(e.id)+'"></span></div></td>';
+    return '<td class="comparison-value" title="'+esc(e.label+': '+value+' of '+n+' reviewed clauses ('+Math.round(pct)+'%)')+'"><div class="comparison-number"><b>'+Math.round(pct)+'%</b><span>'+value+' / '+n+'</span></div><div class="comparison-track" aria-hidden="true"><span style="width:'+pct+'%;background:'+hue(e.id)+'"></span></div></td>';
    }).join('')+'</tr>').join('')+'</tbody>';
  }
  if(!body)body='<tbody><tr><td colspan="'+(years.length+1)+'" class="comparison-empty">Not coded yet. Reviewed clauses will appear here.</td></tr></tbody>';
- return '<div class="lm-table-scroll comparison-scroll" tabindex="0" role="region" aria-label="Language comparison, scroll to see all categories and years"><table class="lm-table lm-table--regional comparison-table" style="--comparison-min:'+Math.max(340,210+years.length*112)+'px"><caption class="comparison-sr">Counts and share of reviewed clauses by capture year</caption>'+cols+head+body+'</table><p class="comparison-note">Count and share of reviewed clauses. Beneficiaries and priorities can overlap. — = not coded; 0 = no occurrence among reviewed clauses.</p></div>';
+ return '<p class="comparison-note comparison-key">Share of reviewed clauses · count / reviewed · bars use the same 0–100% scale. — = not coded. Categories may overlap.</p><div class="lm-table-scroll comparison-scroll" tabindex="0" role="region" aria-label="Language comparison, scroll to see all categories and years"><table class="lm-table lm-table--regional comparison-table" style="--comparison-min:'+Math.max(340,210+years.length*112)+'px"><caption class="comparison-sr">Counts and share of reviewed clauses by capture year</caption>'+cols+head+body+'</table></div>';
 }
+function trends(){
+ const model=comparisonData(),{years,byYear}=model;
+ const dimension=dimensions.find(d=>d[0]===trendDimension)||dimensions[0], [k,title,section]=dimension;
+ const {group,annual}=comparisonGroup(model,k,section),observed=years.filter(y=>byYear.get(y).length);
+ const key=state.region+'|'+k,available=new Set(group.map(e=>e.id));
+ const ranked=group.slice().sort((a,b)=>Math.max(0,...observed.map(y=>(annual.get(y)[b.id]||0)/byYear.get(y).length))-Math.max(0,...observed.map(y=>(annual.get(y)[a.id]||0)/byYear.get(y).length))||a.label.localeCompare(b.label));
+ const chosen=trendSelections.has(key)?new Set([...trendSelections.get(key)].filter(v=>available.has(v))):new Set(ranked.filter(e=>e.id!=='not_expressed'&&e.id!=='unclear').slice(0,5).map(e=>e.id));
+ if(!trendSelections.has(key)&&!chosen.size&&ranked.length)chosen.add(ranked[0].id);
+ trendSelections.set(key,chosen);
+ const controls='<div class="trend-controls"><label>Measure <select data-trend-dimension>'+dimensions.map(([v,l])=>'<option value="'+esc(v)+'"'+(v===k?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label><button type="button" data-trend-select="all">All series</button><button type="button" data-trend-select="none">Clear</button></div>';
+ if(!observed.length)return controls+'<p class="lm-empty">No reviewed clauses for this region yet.</p>';
+ const w=Math.max(760,years.length*75+100),h=370,left=57,right=w-30,top=22,bottom=312;
+ const min=years[0],max=years.at(-1),x=y=>min===max?(left+right)/2:left+(right-left)*(y-min)/(max-min),y=p=>bottom-(bottom-top)*p/100;
+ const dash=['','8 3','3 3','10 3 2 3','2 3','12 4','5 2 1 2'];
+ const series=group.filter(e=>chosen.has(e.id));
+ let svg='<svg class="trend-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+esc(title+' as a percentage of reviewed clauses by capture year. See the Tables view for exact values.')+'"><title>'+esc(title)+'</title>';
+ for(const p of [0,25,50,75,100])svg+='<path class="trend-grid" d="M'+left+' '+y(p)+'H'+right+'"/><text class="trend-axis" x="'+(left-10)+'" y="'+(y(p)+4)+'" text-anchor="end">'+p+'%</text>';
+ // All capture years have ticks; uncoded years never contribute a value.
+ years.forEach((yr,i)=>{
+  const xx=x(yr),n=byYear.get(yr).length;
+  svg+='<path class="trend-tick" d="M'+xx+' '+bottom+'v5"/>';
+  svg+='<text class="trend-axis" x="'+xx+'" y="'+(bottom+19+(i%2)*15)+'" text-anchor="middle">'+yr+'</text>';
+  if(!n)svg+='<path class="trend-missing-line" d="M'+xx+' '+top+'V'+bottom+'"><title>'+yr+': not coded</title></path>';
+ });
+ series.forEach((e,i)=>{
+  const color=hue(e.id),pattern=dash[i%dash.length],pts=observed.map(yr=>({yr,n:byYear.get(yr).length,count:annual.get(yr)[e.id]||0})).map(p=>({...p,pct:100*p.count/p.n}));
+  for(let j=1;j<pts.length;j++){
+   const a=pts[j-1],b=pts[j],gap=years.indexOf(b.yr)-years.indexOf(a.yr)>1;
+   svg+='<path fill="none" stroke="'+color+'" stroke-width="2.6" stroke-linecap="round"'+(gap||pattern?' stroke-dasharray="'+(gap?'5 7':pattern)+'"':'')+' d="M'+x(a.yr)+' '+y(a.pct)+'L'+x(b.yr)+' '+y(b.pct)+'"/>';
+  }
+  pts.forEach(p=>{svg+='<circle cx="'+x(p.yr)+'" cy="'+y(p.pct)+'" r="4.3" fill="'+color+'" stroke="#f5f3e7" stroke-width="1.5"><title>'+esc(e.label+' · '+p.yr+': '+Math.round(p.pct)+'% ('+p.count+'/'+p.n+')')+'</title></circle>';});
+ });
+ svg+='</svg>';
+ const legend='<div class="trend-legend" role="group" aria-label="Visible series">'+group.map(e=>'<label><input type="checkbox" data-trend-series="'+esc(e.id)+'"'+(chosen.has(e.id)?' checked':'')+'><i style="background:'+hue(e.id)+'" aria-hidden="true"></i><span>'+esc(e.label)+'</span></label>').join('')+'</div>';
+ return controls+'<p class="comparison-note comparison-key">Percentage of reviewed clauses. Points are observed capture years; dotted links cross uncoded captures and do not estimate missing values. See Tables for counts.</p><div class="trend-layout"><div class="trend-plot" tabindex="0" role="region" aria-label="Scrollable trend chart">'+svg+(!series.length?'<p class="lm-empty">Select series to display.</p>':'')+'</div>'+legend+'</div>';
+}
+function refreshComparison(focusSelector){
+ const panel=document.querySelector('.lm-table-view .lm-surface-body');if(!panel)return;
+ const scroller=panel.querySelector('.comparison-scroll,.trend-plot'),top=scroller?.scrollTop||0,left=scroller?.scrollLeft||0;
+ const trend=window.LanguageMatrix?.ui.view==='trends';
+ panel.classList.add('comparison-body');panel.classList.toggle('trend-body',trend);
+ panel.innerHTML=trend?trends():tables();
+ const next=panel.querySelector('.comparison-scroll,.trend-plot');if(next){next.scrollTop=top;next.scrollLeft=left;}
+ if(focusSelector)panel.querySelector(focusSelector)?.focus({preventScroll:true});
+}
+document.addEventListener('change',event=>{
+ const el=event.target;if(state.route!=='language')return;
+ if(el.matches('[data-comparison-sort]')){
+  const k=el.dataset.comparisonSort;comparisonSort.set(state.region+'|'+k,el.value);refreshComparison('[data-comparison-sort="'+k+'"]');
+ }else if(el.matches('[data-trend-dimension]')){
+  trendDimension=el.value;refreshComparison('[data-trend-dimension]');
+ }else if(el.matches('[data-trend-series]')){
+  const k=state.region+'|'+trendDimension,chosen=trendSelections.get(k)||new Set();
+  if(el.checked)chosen.add(el.dataset.trendSeries);else chosen.delete(el.dataset.trendSeries);
+  trendSelections.set(k,chosen);refreshComparison('[data-trend-series="'+el.dataset.trendSeries+'"]');
+ }
+});
+document.addEventListener('click',event=>{
+ const b=event.target.closest('[data-trend-select]');if(!b||state.route!=='language')return;
+ const [k,,section]=dimensions.find(d=>d[0]===trendDimension)||dimensions[0],key=state.region+'|'+k;
+ const group=comparisonGroup(comparisonData(),k,section).group;
+ trendSelections.set(key,new Set(b.dataset.trendSelect==='all'?group.map(e=>e.id):[]));refreshComparison('[data-trend-select="'+b.dataset.trendSelect+'"]');
+});
 document.addEventListener('selectionchange',capture);
 document.addEventListener('mouseup',capture);
 document.addEventListener('keyup',capture);
@@ -792,7 +876,7 @@ readingAnnotations=function manualAnnotations(row,source){return state.language?
 const oldTools=readingSourceTools;
 readingSourceTools=function manualWorkbookTools(mode){
  const h=oldTools(mode);if(mode==='governance'||!state.language?.clauses.some(b=>b.source_only))return h;
- return h.replace('<p>Imports remain in this browser.','<button type="button" class="reading-action" data-manual-mode>'+(enabled?'Exit coding mode':'Code clauses')+'</button><p>Imports remain in this browser.').replace('Source-only phase — coding is not enabled.','Manual coding · edits stay in your browser until exported.');
+ return h.replace(/<button type="button" class="reading-action" data-source-review>Review source text<\/button>/,'').replace(/<p class="micro">Source-only phase — coding is not enabled\.<\/p>/,'').replace('<p>Imports remain in this browser. Available years and annotations update from the selected file.</p>','<button type="button" class="reading-action" data-manual-mode>'+(enabled?'Exit coding mode':'Code clauses')+'</button><p>Edits and imports stay in this browser.</p>').replace('Download complete XLSX','Export XLSX').replace('Import language XLSX','Import XLSX').replace('Restore GitHub workbook','Restore GitHub version');
 };
 const oldRender=render;let lastKey='';
 render=async function manualRender(){
@@ -804,7 +888,7 @@ render=async function manualRender(){
   const header=document.querySelector('.reading-language .reading-about>header');
   if(enabled&&header){const b=document.createElement('button');b.type='button';b.className='manual-use';b.dataset.manualAction='use';b.textContent='Select text to code';b.disabled=true;header.append(b);}
   refresh(false);
-  const table=document.querySelector('.lm-table-view .lm-surface-body');if(table){table.classList.add('comparison-body');table.innerHTML=tables();}
+  refreshComparison();
  }
  updateWorkflowStatus();
 };
