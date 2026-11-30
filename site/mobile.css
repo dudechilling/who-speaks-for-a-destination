@@ -811,3 +811,14 @@
  .manual-coding-form .manual-editor-nav button{padding:4px 6px}
 }
 @media(max-width:820px){.coding-start-actions button{min-height:38px}}
+
+/* Temporary coding-guide prototype: one compact cue, detailed help on demand. */
+.manual-coding-form .manual-guide{box-sizing:border-box;margin:4px 0 0;padding:5px 7px;border-left:2px solid #799675;background:#f2f4e8;color:#294735;font-size:12px;line-height:1.35;min-height:42px;display:block;overflow-wrap:anywhere}
+.manual-guide strong{font-weight:700}
+.manual-coding-fields .manual-tip:not([hidden]){max-height:230px;overflow:auto;overscroll-behavior:contain;border-left:2px solid #799675;padding:7px 8px}
+.manual-coding-fields .manual-tip[hidden]{display:none}
+.manual-tip .guide-question{font-weight:650;margin:0 0 5px;color:#294735}
+.manual-tip .guide-example{display:grid;gap:2px;padding:5px 0;border-top:1px solid #c8d3bf;line-height:1.4}
+.manual-tip .guide-example b{font-size:12px;color:#345e40}
+.manual-tip .guide-example span{font-size:12px;color:#294735}
+@media(max-width:620px){.manual-coding-form .manual-guide{min-height:0;font-size:12px;padding:5px 6px}.manual-coding-fields .manual-tip:not([hidden]){max-height:180px}}
