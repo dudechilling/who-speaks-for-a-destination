@@ -69,36 +69,44 @@ async function checkHomeBlurbs(browser,size){
   await page.goto(base+'/#home',{waitUntil:'domcontentloaded'});
   await page.locator('.home-blurb').waitFor();
   for(const [index,title] of [[0,'Project'],[1,"B.C.'s RDMOs"]]){
-   await page.locator('[data-slide="'+index+'"]').click();
-   const panel=page.locator('.home-blurb'),copy=panel.locator('.slide-text');
-   await panel.getByRole('heading',{name:title,exact:true}).waitFor();
+   const tab=page.locator('[data-slide="'+index+'"]');
+   if(await tab.getAttribute('aria-pressed')!=='true')await tab.click();
+   const panel=page.locator('.home-blurb[aria-label="'+title+' slide"]'),copy=panel.locator('.slide-text');
+   await panel.getByRole('heading',{name:title,exact:true}).waitFor({state:'visible'});
    await page.evaluate(async()=>{await document.fonts.ready;});
-   const layout=await panel.evaluate(el=>{
-    const copy=el.querySelector('.slide-text'),heading=copy.querySelector('h1'),counter=el.querySelector('.slide-counter'),credit=el.querySelector('.slide-credit'),arrows=el.querySelector('.carousel-arrows');
+   // Resolve the active panel on every attempt: route rendering may replace
+   // an earlier element between locator resolution and geometry measurement.
+   const measured=await page.waitForFunction(title=>{
+    const el=[...document.querySelectorAll('.home-blurb')].find(n=>n.getAttribute('aria-label')===title+' slide');
+    if(!el||!el.isConnected||!el.clientWidth||!el.clientHeight)return false;
+    const copy=el.querySelector('.slide-text'),heading=copy.querySelector('h1'),counter=el.querySelector('.slide-counter'),arrows=el.querySelector('.carousel-arrows');
+    if(!copy?.clientWidth||!copy.clientHeight||!heading||!counter||!arrows)return false;
     const p=el.getBoundingClientRect(),c=copy.getBoundingClientRect(),h=heading.getBoundingClientRect(),n=counter.getBoundingClientRect(),a=arrows.getBoundingClientRect();
-    const s=getComputedStyle(copy),source=copy.querySelector('.slide-sources');
-    return {bodyFont:parseFloat(s.fontSize),overflow:copy.scrollHeight-copy.clientHeight,horizontal:copy.scrollWidth-copy.clientWidth,headingVisible:h.top>=p.top-1&&h.bottom<=p.bottom+1&&h.top>=c.top-1,inside:c.top>=p.top-1&&c.bottom<=p.bottom+1,controlsClear:innerWidth<=820||c.bottom<=n.top+1&&c.right<=a.left+1,sourceFont:source?parseFloat(getComputedStyle(source).fontSize):null,scrollable:s.overflowY==='auto',panelWidth:p.width,panelHeight:p.height,copyHeight:c.height};
-   });
+    const s=getComputedStyle(copy);
+    return {bodyFont:parseFloat(s.fontSize),overflow:copy.scrollHeight-copy.clientHeight,horizontal:copy.scrollWidth-copy.clientWidth,headingVisible:h.top>=p.top-1&&h.bottom<=p.bottom+1&&h.top>=c.top-1,inside:c.top>=p.top-1&&c.bottom<=p.bottom+1,controlsClear:innerWidth<=820||c.bottom<=n.top+1&&c.right<=a.left+1,sourceCount:copy.querySelectorAll('.slide-sources').length,scrollable:s.overflowY==='auto',panelWidth:p.width,panelHeight:p.height,copyHeight:c.height};
+   },title);
+   const layout=await measured.jsonValue();
+   await measured.dispose();
    console.log('HOME BLURB QA',JSON.stringify({viewport:size,title,...layout}));
    assert.ok(layout.headingVisible&&layout.inside&&layout.controlsClear&&layout.horizontal<=2,JSON.stringify(layout));
    if(!mobile){
-    assert.ok(layout.bodyFont>=16&&layout.bodyFont<=17.1,'Desktop blurb typography outside approved scale');
+    assert.ok(layout.bodyFont>=17&&layout.bodyFont<=18.1,'Desktop blurb typography outside approved scale');
     assert.ok(layout.scrollable,'Longer desktop text must be scrollable');
-    if(size.width>=1440&&size.height>=840)assert.ok(layout.overflow<=2,'Standard desktop must fit complete blurb and references: '+JSON.stringify(layout));
+    if(size.width>=1440&&size.height>=840)assert.ok(layout.overflow<=2,'Standard desktop must fit complete blurb: '+JSON.stringify(layout));
    }else assert.ok(layout.overflow<=2,'Mobile blurb must expand naturally rather than clip');
-   if(index===1){
-    const sources=copy.locator('.slide-sources a');
-    assert.equal(await sources.count(),3);
-    assert.ok(layout.sourceFont<layout.bodyFont,'References must be visually subordinate');
-    await sources.last().scrollIntoViewIfNeeded();
-    assert.ok(await sources.last().evaluate(a=>{
-     const r=a.getBoundingClientRect(),v=document.querySelector('#view').getBoundingClientRect(),c=a.closest('.slide-text').getBoundingClientRect();
-     return r.top>=Math.max(v.top,c.top)-2&&r.bottom<=Math.min(v.bottom,c.bottom)+2&&r.left>=v.left-2&&r.right<=v.right+2;
-    }),'Final source must be visible and reachable');
-    await page.screenshot({path:path.join(screenshots,'home-rdmos-'+size.width+'x'+size.height+'-sources.png')});
-    await copy.evaluate(el=>{el.scrollTop=0;});
-    await panel.getByRole('heading',{name:title,exact:true}).scrollIntoViewIfNeeded();
-   }
+   assert.equal(layout.sourceCount,0,'No Home reference list');
+   assert.doesNotMatch(await copy.innerText(),/^Sources:/m);
+   assert.equal(await panel.locator('.slide-credit a').count(),1,'Keep photograph attribution');
+   // Even when compact desktop geometry requires scrolling, the final
+   // paragraph must remain accessible without horizontal overflow.
+   const last=copy.locator('p').last();
+   await last.scrollIntoViewIfNeeded();
+   assert.ok(await last.evaluate(el=>{
+    const r=el.getBoundingClientRect(),v=document.querySelector('#view').getBoundingClientRect(),c=el.closest('.slide-text').getBoundingClientRect();
+    return r.bottom<=Math.min(v.bottom,c.bottom)+2&&r.bottom>=Math.max(v.top,c.top)-2&&r.left>=v.left-2&&r.right<=v.right+2;
+   }),'Final paragraph must be reachable');
+   await copy.evaluate(el=>{el.scrollTop=0;});
+   await panel.getByRole('heading',{name:title,exact:true}).scrollIntoViewIfNeeded();
    await page.screenshot({path:path.join(screenshots,'home-'+(index?'rdmos':'project')+'-'+size.width+'x'+size.height+'.png')});
   }
  }finally{await ctx.close();}
