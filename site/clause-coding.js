@@ -378,12 +378,44 @@ function guideInfo(ctx){
  const choice=ctx?.section&&ctx.key&&entry(ctx.section,ctx.key),cue=choice&&GUIDE_CUES[ctx.section]?.[ctx.key];
  return {title:choice?.label||field[0],question:cue?.[0]||field[1],contrast:cue?.[1]||'',definition:choice?.tip||''};
 }
-function updateCodingGuide(el){
- const ctx=guideContext(el),line=document.querySelector('.manual-guide');
- if(!ctx||!line)return;
+const wideGuide=()=>matchMedia('(min-width:1280px)').matches;
+function renderGuideContext(ctx){
+ if(!ctx)return;
  const info=guideInfo(ctx);
+ const pane=document.querySelector('.coding-guide-panel');
+ if(pane){
+  pane.querySelector('.guide-current-title').textContent=info.title;
+  const content=pane.querySelector('.guide-content');
+  content.innerHTML=guideDetails(ctx);
+  pane.querySelector('.reading-scroll').scrollTop=0;
+  return;
+ }
+ const line=document.querySelector('.manual-guide');if(!line)return;
  line.querySelector('strong').textContent=info.title+': ';
  line.querySelector('span').textContent=info.question;
+}
+function syncGuidePanel(){
+ const layout=document.querySelector('.reading-language'),panels=layout?.querySelector('.reading-panels');
+ if(!panels)return;
+ const show=enabled&&wideGuide();
+ layout.classList.toggle('coding-guide-layout',show);
+ let pane=panels.querySelector('.coding-guide-panel');
+ if(!show){pane?.remove();return;}
+ if(!pane){
+  pane=document.createElement('aside');pane.className='reading-card coding-guide-panel';pane.id='coding-guide-panel';pane.setAttribute('aria-label','Coding assistance');
+  pane.innerHTML='<header><h2>Coding assistance</h2><span>v0.9</span></header><div class="reading-scroll"><p class="guide-context-label">Current field</p><h3 class="guide-current-title">Clause boundary</h3><div class="guide-content"></div></div>';
+  panels.append(pane);
+ }
+ // Keep the title on one line in the workspace without altering the public title.
+ const br=layout.querySelector('.reading-heading .page-title br');
+ if(br&&!br.previousSibling?.textContent.endsWith(' '))br.before(document.createTextNode(' '));
+ for(const b of layout.querySelectorAll('[data-manual-help]'))b.setAttribute('aria-controls','coding-guide-panel');
+ const r=current(),control=document.getElementById('manual-process-type');
+ renderGuideContext(r&&control?{field:'process_type',section:'Process types',key:r.process_type,control}:{field:'boundary'});
+}
+function updateCodingGuide(el){
+ const ctx=guideContext(el);
+ if(ctx)renderGuideContext(ctx);
 }
 function guideDetails(ctx){
  const info=guideInfo(ctx);
@@ -410,6 +442,9 @@ function closeCodingHelp(restore=false){
  if(trigger){trigger.setAttribute('aria-expanded','false');if(restore&&trigger.isConnected)trigger.focus({preventScroll:true});}
 }
 function openCodingHelp(area,trigger,ctx){
+ if(document.querySelector('.coding-guide-panel')){
+  closeCodingHelp();renderGuideContext(ctx);return;
+ }
  closeCodingHelp();
  guidePopup=area;guideTrigger=trigger;
  area.innerHTML='<div class="guide-heading"><strong>'+esc(guideInfo(ctx).title)+'</strong><button type="button" data-guide-close aria-label="Close coding help">×</button></div>'+guideDetails(ctx);
@@ -441,9 +476,9 @@ document.addEventListener('focusin',e=>{
 document.addEventListener('change',e=>{
  if(!e.target.id?.startsWith('manual-'))return;
  const ctx=guideContext(e.target);
- queueMicrotask(()=>{const line=document.querySelector('.manual-guide');if(!line||!ctx)return;const info=guideInfo(ctx);line.querySelector('strong').textContent=info.title+': ';line.querySelector('span').textContent=info.question;});
+ queueMicrotask(()=>{if(ctx)renderGuideContext(ctx);});
 });
-window.addEventListener('resize',()=>closeCodingHelp());
+window.addEventListener('resize',()=>{closeCodingHelp();syncGuidePanel();});
 
 function options(s,value,filter=()=>true,placeholder='Choose…'){
  return '<option value="">'+esc(placeholder)+'</option>'+Object.values(catalog[s]||{}).filter(e=>filter(e.id)).map(e=>'<option value="'+esc(e.id)+'"'+(e.id===value?' selected':'')+'>'+esc(e.label)+'</option>').join('');
@@ -536,7 +571,7 @@ function refresh(left=false){
  const y=body.scrollTop;body.innerHTML=annotations();body.scrollTop=y;
  const h=panel.querySelector('header>span');if(h){h.classList.toggle('analysis-detail-nav',!enabled&&!!current());if(!enabled&&current())h.innerHTML='<button type="button" class="analysis-back" data-manual-action="overview" aria-label="Return to clause analysis overview">Overview</button>';else h.textContent=enabled?'Coding mode':'Overview';}
  if(left){const l=document.querySelector('.reading-language .reading-about .reading-scroll');if(l){const top=l.scrollTop;const rec=readingRecords(state.region,state.year);l.innerHTML=readingHighlightRows(rec.clauses,null,false);l.scrollTop=top;}}
- lensToolbar();updateButtons();updateWorkflowStatus();
+ syncGuidePanel();lensToolbar();updateButtons();updateWorkflowStatus();
 }
 function showOverview(){
  selected=null;candidate=null;notice='';if(!enabled)lensFilter='';refresh(true);
