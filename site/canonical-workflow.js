@@ -37,14 +37,7 @@
    }
    return html;
  };
- function governanceYears(){
-   const g=state.governance;
-   return [...new Set([
-     ...(g?.board||[]).filter(x=>rid(x.organization)===state.region).map(x=>dateYear(x.record_date)),
-     ...(g?.sources||[]).filter(x=>rid(x.organization)===state.region)
-       .map(x=>dateYear(x.document_date)||dateYear(x.capture_date))
-   ].filter(Number.isFinite))].sort((a,b)=>a-b);
- }
+ function governanceYears(){return governanceRegionYears(state.governance,state.region);}
  function slider(years,id,label){
    const text=years.map((year,i)=>'<button type="button" data-year="'+year+'" style="left:'+
       (years.length===1?50:i/(years.length-1)*100)+'%" aria-current="'+(year===state.year)+'">'+year+'</button>').join('');
@@ -64,7 +57,7 @@
    const end=html.indexOf('<div class="governance-layout">',begin);
    if(begin>=0&&end>=0)html=html.slice(0,begin)+
      '<div class="governance-date-strip">'+slider(governanceYears(),
-       'governance-year-slider','Available governance observation years')+'</div>'+
+       'governance-year-slider','Sampled About-page years')+'</div>'+
      html.slice(end);
    return html;
  };

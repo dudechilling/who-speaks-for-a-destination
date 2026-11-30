@@ -75,17 +75,66 @@ function parseLanguage(ab,name='language.xlsx'){
  window.SourceStructure=structure;
  return {name,docs,clauses,workbookBytes:ab,years:[...new Set(docs.map(d=>d.year).filter(Number.isFinite))].sort((a,b)=>a-b),rows:clauses.length};
 }
+const GOVERNANCE_SECTORS=[
+ ['Food and Beverage','#b48951'],
+ ['Accommodations','#728eb2'],
+ ['Recreation','#5f955f'],
+ ['Transportation','#8178a9'],
+ ['Services','#438b83'],
+ ['Community','#b76f64'],
+ ['First Nations and Indigenous Peoples','#967443'],
+ ['Unknown','#a4ada0']
+];
 function parseGovernance(ab,name='governance.xlsx'){
- const wb=XLSX.read(ab,{type:'array'}), b=wb.Sheets.Board,s=wb.Sheets.Sources;if(!b||!s)throw Error('Governance workbook requires Board and Sources sheets.');
- const board=rows(b,0), sources=rows(s,0); const needed=['record_id','organization','record_date','member_name','role','affiliation','sector','source_id','source_url','verification_status','notes'];
- if(needed.some(k=>!(k in (board[0]||Object.fromEntries((XLSX.utils.sheet_to_json(b,{header:1})[0]||[]).map(x=>[x,'']))))))throw Error('Board schema is not recognized.');
- const years=[...new Set([...board.map(r=>dateYear(r.record_date)),...sources.map(r=>dateYear(r.document_date)||dateYear(r.capture_date))].filter(Number.isFinite))].sort((a,b)=>a-b);
- return {name,board,sources,years,rows:board.length};
+ const wb=XLSX.read(ab,{type:'array'}),b=wb.Sheets.Board,s=wb.Sheets.Sources,t=wb.Sheets.Snapshots;
+ if(!b||!s)throw Error('Governance workbook requires Board and Sources sheets.');
+ const fields=['record_id','organization','record_date','member_name','role','affiliation','sector','source_id','source_url','verification_status','notes'];
+ const sourceFields=['source_id','organization','title','document_date','capture_date','source_url','publisher','verification_status','notes'];
+ const snapshotFields=['organization','sample_year','about_source_id','about_capture_date','board_observation_date','board_observation_basis','coverage_status','source_id','publication_note'];
+ const has=(sheet,required)=>{const header=(XLSX.utils.sheet_to_json(sheet,{header:1,defval:''})[0]||[]).map(x=>String(x).trim());return required.every(k=>header.includes(k));};
+ if(!has(b,fields)||!has(s,sourceFields))throw Error('Governance Board or Sources schema is not recognized.');
+ if(t&&!has(t,snapshotFields))throw Error('Governance Snapshots schema is not recognized.');
+ const board=rows(b,0),sources=rows(s,0),snapshots=t?rows(t,0):null;
+ const sourceMap=new Map(sources.map(r=>[String(r.source_id),r]));
+ if(snapshots){
+  const keys=new Set(),ids=new Set();
+  if(sourceMap.size!==sources.length)throw Error('Duplicate governance source IDs.');
+  for(const r of board){
+   const id=String(r.record_id);
+   if(!id||ids.has(id)||!sourceMap.has(String(r.source_id)))throw Error('Invalid or duplicate governance Board record: '+id);
+   ids.add(id);
+  }
+  for(const x of snapshots){
+   const region=rid(x.organization),year=Number(x.sample_year),source=sourceMap.get(String(x.source_id)),key=region+'|'+year;
+   if(!region||!Number.isInteger(year)||year<1000||year>9999||keys.has(key)||!source||rid(source.organization)!==region||!x.about_source_id||!x.about_capture_date||!x.coverage_status||!x.publication_note)
+    throw Error('Invalid or duplicate governance sample: '+key);
+   const available=String(x.coverage_status).toLowerCase()!=='unavailable';
+   if(available&&(!x.board_observation_date||String(source.verification_status).toLowerCase()!=='verified'))throw Error('Missing verified observation for governance sample: '+key);
+   keys.add(key);
+  }
+ }
+ const years=[...new Set((snapshots?snapshots.map(r=>Number(r.sample_year)):[...board.map(r=>dateYear(r.record_date)),...sources.map(r=>dateYear(r.document_date)||dateYear(r.capture_date))]).filter(Number.isFinite))].sort((a,b)=>a-b);
+ return {name,board,sources,snapshots,years,rows:board.length};
 }
-window.AtlasParse={parseLanguage,parseGovernance};
+function governanceRegionYears(g,region){
+ if(!g)return [];
+ const values=g.snapshots?g.snapshots.filter(x=>rid(x.organization)===region).map(x=>Number(x.sample_year)):[...g.board.filter(x=>rid(x.organization)===region).map(x=>dateYear(x.record_date)),...g.sources.filter(x=>rid(x.organization)===region).map(x=>dateYear(x.document_date)||dateYear(x.capture_date))];
+ return [...new Set(values.filter(Number.isFinite))].sort((a,b)=>a-b);
+}
+function governanceSample(g,region,year){
+ const snapshot=g?.snapshots?.find(x=>rid(x.organization)===region&&Number(x.sample_year)===year)||null;
+ const source=snapshot?g.sources.find(x=>String(x.source_id)===String(snapshot.source_id)):null;
+ const unavailable=!!snapshot&&String(snapshot.coverage_status).toLowerCase()==='unavailable';
+ const entries=!g||unavailable?[]:g.snapshots?(snapshot?g.board.filter(r=>rid(r.organization)===region&&String(r.source_id)===String(snapshot.source_id)):[]):g.board.filter(r=>rid(r.organization)===region&&dateYear(r.record_date)===year);
+ const verified=entries.filter(r=>String(r.verification_status).toLowerCase()==='verified');
+ const sectorFor=r=>GOVERNANCE_SECTORS.some(([label])=>label===r.sector)?r.sector:'Unknown';
+ const counts=GOVERNANCE_SECTORS.map(([label,color])=>({label,color,count:verified.filter(r=>sectorFor(r)===label).length}));
+ return {snapshot,source,unavailable,entries,verified,counts,sectorFor};
+}
+window.AtlasParse={parseLanguage,parseGovernance,governanceSample,governanceRegionYears};
 function activeData(){return state.route==='governance'?state.governance:state.language}
 function years(){return activeData()?.years||[]}
-function regionYears(){let list=[];if(state.route==='governance'){const d=state.governance;list=[...(d?.board||[]).filter(r=>rid(r.organization)===state.region).map(r=>dateYear(r.record_date)),...(d?.sources||[]).filter(r=>rid(r.organization)===state.region).map(r=>dateYear(r.document_date)||dateYear(r.capture_date))]}else list=(state.language?.docs||[]).filter(d=>d.region===state.region).map(d=>d.year);return [...new Set(list.filter(Number.isFinite))].sort((a,b)=>a-b)}
+function regionYears(){let list=[];if(state.route==='governance'){return governanceRegionYears(state.governance,state.region)}else list=(state.language?.docs||[]).filter(d=>d.region===state.region).map(d=>d.year);return [...new Set(list.filter(Number.isFinite))].sort((a,b)=>a-b)}
 function chooseYear(preferRegion=false){const y=years();if(!y.length){state.year=null;return}const regional=regionYears();if(!y.includes(state.year)||(preferRegion&&regional.length&&!regional.includes(state.year)))state.year=regional[0]??y[0]}
 function timeline(){const y=state.route==='language'?regionYears():years();if(!y.length)return '<section class="timeline"><p class="empty">No dated source records are available. The timeline is disabled.</p></section>';const i=Math.max(0,y.indexOf(state.year)), p=y.length>1?i/(y.length-1)*100:0;return `<section class="timeline" aria-label="Source chronology"><div class="timeline-labels">${y.map((v,n)=>`<button type="button" data-year="${v}" style="left:${y.length>1?n/(y.length-1)*100:50}%" aria-current="${v===state.year}">${v}</button>`).join('')}</div><div class="timeline-track" style="--progress:${p}%"><div class="timeline-notches">${y.map((_,n)=>`<span style="left:${y.length>1?n/(y.length-1)*100:50}%"></span>`).join('')}</div><input id="time-slider" type="range" min="0" max="${y.length-1}" step="1" value="${i}" aria-label="Select source year"></div><div class="timeline-caption"><span>OBSERVED SOURCE DATES</span><span>SELECTED ${state.year}</span></div></section>`}
 function tabs(){return `<div class="rdmo-tabs" role="group" aria-label="Choose a B.C. tourism region">${R.map(([id,n])=>`<button class="region-button" data-region="${id}" aria-pressed="${id===state.region}">${n}</button>`).join('')}</div>`}
@@ -124,7 +173,7 @@ function adjudicator(){return ''}
 function modal(){const list=state.route==='governance'?(state.governance?.sources||[]):(state.language?.docs||[]);$('#modal-title').textContent='Loaded source register';$('#modal-body').innerHTML=list.length?list.map(d=>`<div class="source-item"><div class="source-title">${esc(d.title||d.id)}</div><p>${esc(d.date||d.document_date||d.capture_date||'Date unavailable')} · ${esc(d.status||d.verification_status||'pending')}</p>${safeUrl(d.url||d.source_url)?`<a target="_blank" rel="noopener" href="${esc(safeUrl(d.url||d.source_url))}">OPEN SOURCE ↗</a>`:''}</div>`).join(''):'<p class="empty">No source records.</p>';$('#sources-modal').hidden=false;}
 let renderId=0;async function render(){const id=++renderId;let v=state.route==='home'?await home():state.route==='profiles'?await profiles():state.route==='language'?(state.languageMode==='review'?adjudicator():language()):state.route==='governance'?governance():state.route==='corpus'?corpus():state.route==='ai-disclosure'?await aiDisclosure():adjudicator();if(id!==renderId)return;$('#view').innerHTML=v;$$('#dock a').forEach(a=>{if(a.dataset.route===state.route)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});$$('[data-icon]').forEach(el=>el.innerHTML=svgIcon(el.dataset.icon))}
 async function load(kind,file,name){if(file.size>10*1024*1024)throw Error('Import exceeds the 10 MB limit.');const ab=await file.arrayBuffer();const data=kind==='language'?parseLanguage(ab,name):parseGovernance(ab,name);if(data.rows>50000)throw Error('Import exceeds the 50,000-row limit.');data.origin='imported';state[kind]=data;chooseYear();render()}
-async function restore(kind){const f=kind==='language'?'data/language.xlsx':'data/governance.xlsx';const r=await fetch(asset(f));if(!r.ok)throw Error(`${f} is unavailable; import a local workbook to continue.`);const ab=await r.arrayBuffer();const data=kind==='language'?parseLanguage(ab,f):parseGovernance(ab,f);data.origin='repository';state[kind]=data;chooseYear()}
+async function restore(kind){const f=kind==='language'?'data/language.xlsx':'data/governance.xlsx';const versioned=kind==='governance'?document.querySelector('meta[name="atlas-governance"]')?.content:null;const r=await fetch(asset(versioned||f),kind==='governance'?{cache:versioned?'default':'no-cache'}:{});if(!r.ok)throw Error(`${f} is unavailable; import a local workbook to continue.`);const ab=await r.arrayBuffer();const data=kind==='language'?parseLanguage(ab,f):parseGovernance(ab,f);data.origin='repository';state[kind]=data;chooseYear()}
 function download(name,data,type='application/json'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function visitorValues(r){const values={};for(const f of CODE)values[f]=$('#code-'+f)?.value||'';values.annotations=$('#adjudicator-note')?.value||'';values.corrected_text=$('#corrected-text')?.value||'';if(r.custom){values.verbatim_text=values.text=r.verbatim_text||r.text||''}return values}
 async function adjudicate(kind){return window.CanonicalWorkbook?.exportCanonical?.()}

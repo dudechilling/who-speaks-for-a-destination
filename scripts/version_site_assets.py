@@ -10,6 +10,8 @@ from urllib.parse import urljoin
 SITE = Path("site")
 INDEX = SITE / "index.html"
 CODEBOOK = SITE / "content/home/codebook.md"
+GOVERNANCE = SITE / "data/governance.xlsx"
+GOVERNANCE_META = re.compile(r'<meta name="atlas-governance" content="(\./data/governance\.[a-f0-9]{16}\.xlsx)">')
 CODEBOOK_META = re.compile(r'<meta name="atlas-codebook" content="(\./content/home/codebook\.[a-f0-9]{16}\.md)">')
 ASSET = re.compile(r'(?P<attr>(?:href|src)=")(?P<path>\./[^"?]+\.(?:js|css))"')
 MARKER = re.compile(r'<meta name="atlas-release" content="[a-f0-9]+">\n')
@@ -52,7 +54,10 @@ def stamp(release):
         path = "./" + versioned.relative_to(SITE).as_posix()
         text_tags.append(f'<meta name="atlas-text:{source}" content="{path}">\n')
     codebook_path = "./" + versioned_text(CODEBOOK).relative_to(SITE).as_posix()
-    html = html.replace("</head>", f'<meta name="atlas-release" content="{release}">\n<meta name="atlas-codebook" content="{codebook_path}">\n' + "".join(text_tags) + "</head>", 1)
+    gov_copy = versioned_text(GOVERNANCE)
+    gov_copy.write_bytes(GOVERNANCE.read_bytes())
+    gov_path = "./" + gov_copy.relative_to(SITE).as_posix()
+    html = html.replace("</head>", f'<meta name="atlas-release" content="{release}">\n<meta name="atlas-codebook" content="{codebook_path}">\n<meta name="atlas-governance" content="{gov_path}">\n' + "".join(text_tags) + "</head>", 1)
     INDEX.write_text(html, encoding="utf-8")
     print(f"Versioned {count} local JS/CSS assets and {len(text_tags)} editorial Markdown files for {release}")
 
@@ -87,6 +92,11 @@ def verify(base, release):
     for source, path in texts.items():
         if (SITE / source).read_bytes() != (SITE / path).read_bytes():
             raise ValueError("Staged editorial content differs: " + source)
+    gov_path = "./" + versioned_text(GOVERNANCE).relative_to(SITE).as_posix()
+    gov_data = GOVERNANCE.read_bytes()
+    gov_meta = GOVERNANCE_META.search(local)
+    if not gov_meta or gov_meta.group(1) != gov_path or (SITE / gov_path).read_bytes() != gov_data:
+        raise ValueError("Staged governance workbook differs from canonical source")
     for attempt in range(8):
         try:
             served = fetch(url).decode("utf-8")
@@ -109,7 +119,10 @@ def verify(base, release):
             for source, path in texts.items():
                 if digest(fetch(urljoin(url, path))) != digest((SITE / source).read_bytes()):
                     raise ValueError("Public editorial content differs: " + source)
-            print(f"Verified live release {release}, {len(assets)} JS/CSS assets and {len(texts)} canonical editorial Markdown files")
+            live_gov = GOVERNANCE_META.search(served)
+            if not live_gov or live_gov.group(1) != gov_path or digest(fetch(urljoin(url, gov_path))) != digest(gov_data):
+                raise ValueError("Public governance workbook differs from canonical source")
+            print(f"Verified live release {release}, {len(assets)} JS/CSS assets, {len(texts)} editorial Markdown files and governance workbook")
             return
         except (OSError, ValueError) as error:
             print(f"Live verification attempt {attempt + 1}: {error}", flush=True)

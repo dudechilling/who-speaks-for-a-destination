@@ -123,9 +123,47 @@ async function checkHomeBlurbs(browser,size){
   }
  }finally{await ctx.close();}
 }
+
+async function checkGovernance(browser,size){
+ const ctx=await browser.newContext({viewport:size,reducedMotion:'reduce',isMobile:size.width<=820,hasTouch:size.width<=820});
+ try{
+  const page=await ctx.newPage();let stale=0;
+  await page.route(/\/data\/governance\.xlsx(?:\?.*)?$/,route=>{stale++;return route.abort();});
+  await page.goto(base+'/#governance');
+  await page.locator('.gov-snapshot').waitFor();
+  const select=async(region,year,count,status)=>{
+   await page.locator('[data-region="'+region+'"]').first().click();
+   await page.locator('[data-year="'+year+'"]').first().click();
+   const panel=page.locator('[data-governance-sample="'+region+'|'+year+'"]');await panel.waitFor();
+   assert.equal(await page.locator('.gov-member').count(),count);
+   if(status)assert.match(await panel.locator('.gov-coverage').innerText(),status);
+   const sectors=await page.locator('.gov-sector-row').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.count)));
+   assert.equal(sectors.reduce((a,b)=>a+b,0),count);
+   assert.equal(await page.locator('.gov-snapshot-columns').evaluate(n=>n.scrollWidth<=n.clientWidth+2),true);
+   assert.equal(await page.locator('.gov-footer a').count(),1);
+   return panel;
+  };
+  await select('island',2026,7,/Conflicting published lists/);
+  assert.match(await page.locator('.gov-dates').innerText(),/2026-11-09[\s\S]*2026-10-20/);
+  await page.screenshot({path:path.join(screenshots,'governance-island-2026-'+size.width+'.png')});
+  await select('kootenay',1998,25,/Published term list/);
+  assert.match(await page.locator('.gov-dates').innerText(),/1998-12-05[\s\S]*1999-02-04/);
+  await select('northern',2026,7,/Published separate observation/);
+  assert.match(await page.locator('.board-roster').innerText(),/Sean Martin/);
+  assert.doesNotMatch(await page.locator('.board-roster').innerText(),/Blair Mirau/);
+  await select('northern',2022,0,/Unavailable/);
+  assert.match(await page.locator('.gov-composition-panel').innerText(),/Missing evidence is not a zero-member board/);
+  await page.screenshot({path:path.join(screenshots,'governance-unavailable-'+size.width+'.png')});
+  await select('cariboo',2026,7,/Published list/);
+  assert.doesNotMatch(await page.locator('.board-roster').innerText(),/Nicholas Ning/);
+  assert.equal(stale,0,'Published workbook must use its fingerprinted URL');
+  console.log('GOVERNANCE QA PASS',size.width);
+ }finally{await ctx.close();}
+}
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  try{
+  for(const size of [{width:1440,height:900},{width:390,height:844}])await checkGovernance(browser,size);
   for(const size of [{width:1666,height:840},{width:1440,height:900},{width:1024,height:700},...sizes])await checkHomeBlurbs(browser,size);
   for(const size of sizes){
    const ctx=await browser.newContext({viewport:size,deviceScaleFactor:1,isMobile:true,hasTouch:true});

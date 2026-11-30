@@ -40,12 +40,15 @@ jobs:
           python - <<'PY'
           import openpyxl
           book = openpyxl.load_workbook('governance.xlsx', read_only=True, data_only=True)
-          assert book.sheetnames == ['README', 'Board', 'Sources']
+          assert book.sheetnames == ['README', 'Board', 'Sources', 'Snapshots']
           board = ['record_id', 'organization', 'record_date', 'member_name', 'role', 'affiliation', 'sector', 'source_id', 'source_url', 'verification_status', 'notes']
           sources = ['source_id', 'organization', 'title', 'document_date', 'capture_date', 'source_url', 'publisher', 'verification_status', 'notes']
           assert [c.value for c in next(book['Board'].rows)][:len(board)] == board
           assert [c.value for c in next(book['Sources'].rows)][:len(sources)] == sources
+          snapshots = ['organization','sample_year','about_source_id','about_capture_date','board_observation_date','board_observation_basis','coverage_status','source_id','publication_note']
+          assert [c.value for c in next(book['Snapshots'].rows)][:len(snapshots)] == snapshots
           book.close()
+
           PY
           python - <<'PYCODE'
           from openpyxl import load_workbook
@@ -102,6 +105,7 @@ jobs:
           book.close()
           PYCODE
           cmp RDMO_about_coding_review.xlsx site/data/language.xlsx
+          cmp governance.xlsx site/data/governance.xlsx
           for file in site/language-workbook.js site/app.js site/reading-layout.js site/language-table.js site/refinements.js site/canonical-workflow.js site/clause-coding.js; do node --check "$file"; done
           node --test site/tests/*.mjs
           if grep -R -qi --exclude='ai-disclosure.md' 'lorem ipsum' site/content; then echo 'Unexpected placeholder found'; exit 1; fi
