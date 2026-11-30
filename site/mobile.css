@@ -1019,7 +1019,7 @@
 .home-blurb .slide-text .slide-sources{font-size:.8125rem;line-height:1.45;border-top:1px solid currentColor;padding-top:8px;margin:0;overflow-wrap:anywhere}
 .home-blurb .slide-text:focus-visible{outline-offset:-2px}
 @media(min-width:821px){
- .home-blurb .slide-text{top:clamp(18px,2.6vh,30px);bottom:36px;transform:none;width:min(76%,900px);max-width:none;font-size:clamp(1rem,1.06vw,1.0625rem);line-height:1.4;padding:3px 8px 4px 3px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#a7b3a3 transparent;scroll-padding:6px}
+ .home-blurb .slide-text{top:clamp(18px,2.4vh,28px);bottom:36px;transform:none;width:min(76%,940px);max-width:none;font-size:1rem;line-height:1.4;padding:3px 8px 4px 3px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#a7b3a3 transparent;scroll-padding:6px}
  .home-blurb .slide-text .slide-sources{border-color:#ffffff65;color:#f4f3e9}
 }
 @media(max-width:820px){
