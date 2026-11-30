@@ -66,6 +66,13 @@ async function checkHomeBlurbs(browser,size){
  const ctx=await browser.newContext({viewport:size,reducedMotion:'reduce',isMobile:mobile,hasTouch:mobile});
  try{
   const page=await ctx.newPage();
+  // Emulate a stale cached response at the old, unversioned URL. The
+  // released entry point must load the fingerprinted canonical content.
+  let staleRequests=0;
+  await page.route(/\/content\/home\/rdmos\.md(?:\?.*)?$/,route=>{
+   staleRequests++;
+   return route.fulfill({contentType:'text/markdown',body:"# B.C.'s RDMOs\n\nSources: stale reference"});
+  });
   await page.goto(base+'/#home',{waitUntil:'domcontentloaded'});
   await page.locator('.home-blurb').waitFor();
   for(const [index,title] of [[0,'Project'],[1,"B.C.'s RDMOs"]]){
@@ -108,6 +115,11 @@ async function checkHomeBlurbs(browser,size){
    await copy.evaluate(el=>{el.scrollTop=0;});
    await panel.getByRole('heading',{name:title,exact:true}).scrollIntoViewIfNeeded();
    await page.screenshot({path:path.join(screenshots,'home-'+(index?'rdmos':'project')+'-'+size.width+'x'+size.height+'.png')});
+   if(index===1){
+    assert.equal(staleRequests,0,'The release must not request stale unversioned RDMO Markdown');
+    const path=await page.locator('meta[name="atlas-text:content/home/rdmos.md"]').getAttribute('content');
+    assert.match(path,/rdmos\.[a-f0-9]{16}\.md$/);
+   }
   }
  }finally{await ctx.close();}
 }

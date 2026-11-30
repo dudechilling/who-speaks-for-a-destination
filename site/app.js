@@ -32,7 +32,8 @@ async function getText(file){
    }
    return await codebookRequest;
   }
-  const r=await fetch(asset(file));return r.ok?await r.text():'';
+  const versioned=document.querySelector('meta[name="atlas-text:'+file+'"]')?.content;
+  const r=await fetch(asset(versioned||file),{cache:versioned?'default':'no-cache'});return r.ok?await r.text():'';
  }catch{return ''}
 }
 function md(source){let out='',buffer=[];const flush=()=>{if(buffer.length){out+='<p>'+esc(buffer.join(' '))+'</p>';buffer=[]}};for(const line of source.replace(/\r/g,'').split('\n')){const s=line.trim(),m=s.match(/^(#{1,3})\s+(.+)$/);if(!s)flush();else if(m){flush();out+='<h'+m[1].length+'>'+esc(m[2])+'</h'+m[1].length+'>'}else buffer.push(s)}flush();return out}

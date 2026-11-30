@@ -1,4 +1,4 @@
-"""Stamp the staged Pages entry point with content-addressed runtime and codebook URLs."""
+"""Stamp and verify content-addressed runtime and editorial Markdown URLs."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -14,6 +14,18 @@ CODEBOOK_META = re.compile(r'<meta name="atlas-codebook" content="(\./content/ho
 ASSET = re.compile(r'(?P<attr>(?:href|src)=")(?P<path>\./[^"?]+\.(?:js|css))"')
 MARKER = re.compile(r'<meta name="atlas-release" content="[a-f0-9]+">\n')
 FINGERPRINT = re.compile(r'\.[a-f0-9]{16}\.(?:js|css)$')
+TEXT_META = re.compile(r'<meta name="atlas-text:(content/[a-zA-Z0-9_./-]+\.md)" content="(\./content/[a-zA-Z0-9_./-]+\.[a-f0-9]{16}\.md)">')
+TEXT_FINGERPRINT = re.compile(r'\.[a-f0-9]{16}\.md$')
+
+
+def canonical_texts():
+    return sorted(p for p in (SITE / "content").rglob("*.md")
+                  if not TEXT_FINGERPRINT.search(p.name))
+
+
+def versioned_text(original):
+    data = original.read_bytes()
+    return original.with_name(original.stem + "." + digest(data)[:16] + original.suffix)
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
@@ -32,13 +44,17 @@ def stamp(release):
     html, count = ASSET.subn(replace, html)
     if not count or "./clause-coding." not in html:
         raise ValueError("Expected local scripts and stylesheets were not stamped")
-    codebook_data = CODEBOOK.read_bytes()
-    codebook_copy = CODEBOOK.with_name(CODEBOOK.stem + "." + digest(codebook_data)[:16] + CODEBOOK.suffix)
-    codebook_copy.write_bytes(codebook_data)
-    codebook_path = "./" + codebook_copy.relative_to(SITE).as_posix()
-    html = html.replace("</head>", f'<meta name="atlas-release" content="{release}">\n<meta name="atlas-codebook" content="{codebook_path}">\n</head>', 1)
+    text_tags = []
+    for original in canonical_texts():
+        versioned = versioned_text(original)
+        versioned.write_bytes(original.read_bytes())
+        source = original.relative_to(SITE).as_posix()
+        path = "./" + versioned.relative_to(SITE).as_posix()
+        text_tags.append(f'<meta name="atlas-text:{source}" content="{path}">\n')
+    codebook_path = "./" + versioned_text(CODEBOOK).relative_to(SITE).as_posix()
+    html = html.replace("</head>", f'<meta name="atlas-release" content="{release}">\n<meta name="atlas-codebook" content="{codebook_path}">\n' + "".join(text_tags) + "</head>", 1)
     INDEX.write_text(html, encoding="utf-8")
-    print(f"Versioned {count} local JS/CSS assets and the codebook for {release}")
+    print(f"Versioned {count} local JS/CSS assets and {len(text_tags)} editorial Markdown files for {release}")
 
 def fetch(url):
     req = Request(url, headers={"Cache-Control": "no-cache", "User-Agent": "research-atlas-release-check"})
@@ -63,6 +79,14 @@ def verify(base, release):
         raise ValueError("Staged codebook differs from its canonical source")
     if digest(expected_codebook)[:16] not in codebook_path:
         raise ValueError("Codebook fingerprint differs from its content")
+    texts = dict(TEXT_META.findall(local))
+    expected_texts = {p.relative_to(SITE).as_posix(): "./" + versioned_text(p).relative_to(SITE).as_posix()
+                      for p in canonical_texts()}
+    if texts != expected_texts or not texts:
+        raise ValueError("Staged editorial content references differ from canonical sources")
+    for source, path in texts.items():
+        if (SITE / source).read_bytes() != (SITE / path).read_bytes():
+            raise ValueError("Staged editorial content differs: " + source)
     for attempt in range(8):
         try:
             served = fetch(url).decode("utf-8")
@@ -80,7 +104,12 @@ def verify(base, release):
                 raise ValueError("Public HTML references a different codebook")
             if digest(fetch(urljoin(url, codebook_path))) != digest(expected_codebook):
                 raise ValueError("Public codebook differs from canonical source")
-            print(f"Verified live release {release}, {len(assets)} JS/CSS assets and canonical codebook {codebook_path}")
+            if dict(TEXT_META.findall(served)) != texts:
+                raise ValueError("Public editorial content references differ from the staged release")
+            for source, path in texts.items():
+                if digest(fetch(urljoin(url, path))) != digest((SITE / source).read_bytes()):
+                    raise ValueError("Public editorial content differs: " + source)
+            print(f"Verified live release {release}, {len(assets)} JS/CSS assets and {len(texts)} canonical editorial Markdown files")
             return
         except (OSError, ValueError) as error:
             print(f"Live verification attempt {attempt + 1}: {error}", flush=True)
