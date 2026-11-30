@@ -8,4 +8,12 @@ The change is particularly visible in the organization's language. Environmental
 
 The tourism industry nevertheless remains the most frequently identified beneficiary in the contemporary sample. Vancouver Island's transformation has expanded the organization's declared responsibilities without displacing the industry from its institutional identity.
 
+## Sources
+
+- [Tourism Vancouver Island — archived About page (January 29, 2002)](https://web.archive.org/web/20020129215317/http://www.islands.bc.ca/organization/about.htm)
+- [Destination BC Directions — April 25, 2022](https://www.destinationbc.ca/newsletters/2022/04/destination-bc-directions-april-25-2022.html)
+- [4VI Group — 2024 launch announcement](https://forvi.ca/wp-content/uploads/2024/07/20240600-MR-4VI-Group-Launch-2-1.pdf)
+- [4VI Group — Our Work](https://www.4vigroup.com/our-work)
+- [4VI Group — Governance](https://www.4vigroup.com/governance)
+
 [Visit the current 4VI Group website](https://www.4vigroup.com/)

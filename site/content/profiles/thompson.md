@@ -8,4 +8,14 @@ By 2026, TOTA's About page described its mandate through industry development, d
 
 Unlike Vancouver Island, TOTA has expanded its responsibilities without a comparable transformation of its institutional identity. Its contemporary mandate extends beyond commercial promotion, while the association continues to describe itself as industry-led.
 
+## Sources
+
+- [TOTA — archived About page (August 8, 2002)](https://web.archive.org/web/20020808070037id_/http://www.thompsonokanagan.com/aboutus/index.htm)
+- [TOTA — Join TOTA](https://www.totabc.org/join-tota)
+- [Destination BC — Thompson Okanagan destination development](https://www.destinationbc.ca/what-we-do/destination-management/destination-development/thompson-okanagan/)
+- [TOTA — Thompson Okanagan Biosphere certification](https://www.totabc.org/news-centre-updates/thompson-okanagan-biosphere-certified)
+- [TOTA — International Network of Sustainable Tourism Observatories (INSTO)](https://www.totabc.org/destination-stewardship-blog/insto)
+- [TOTA — About](https://www.totabc.org/about)
+- [TOTA — Constitution and Bylaws](https://www.totabc.org/info/constitution-and-bylaws)
+
 [Visit the current Thompson Okanagan Tourism Association website](https://www.totabc.org/)
