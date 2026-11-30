@@ -133,7 +133,10 @@ async function checkGovernance(browser,size){
   await page.locator('.gov-snapshot').waitFor();
   const select=async(region,year,count,status)=>{
    await page.locator('[data-region="'+region+'"]').first().click();
-   await page.locator('[data-year="'+year+'"]').first().click();
+   const expectedYears={island:[2002,2008,2021,2026],thompson:[2002,2004,2006,2009,2017,2024,2026],kootenay:[1998,2004,2009,2026],northern:[2000,2005,2006,2012,2022,2026],cariboo:[2001,2026]};
+   await page.locator('#governance-year-slider').waitFor();
+   await page.waitForFunction(expected=>JSON.stringify([...document.querySelectorAll('.governance-date-strip [data-year]')].map(n=>Number(n.dataset.year)))===JSON.stringify(expected),expectedYears[region]);
+   await page.locator('.governance-date-strip [data-year="'+year+'"]').click();
    const panel=page.locator('[data-governance-sample="'+region+'|'+year+'"]');await panel.waitFor();
    assert.equal(await page.locator('.gov-member').count(),count);
    if(status)assert.match(await panel.locator('.gov-coverage').innerText(),status);

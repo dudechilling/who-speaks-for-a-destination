@@ -54,7 +54,7 @@
  governance=function alignedGovernance(){
    let html=originalGovernance().replace(tabs(),readingTabs());
    const begin=html.indexOf('<div class="selected-region">');
-   const end=html.indexOf('<div class="governance-layout">',begin);
+   const end=html.indexOf('<div class="governance-layout',begin);
    if(begin>=0&&end>=0)html=html.slice(0,begin)+
      '<div class="governance-date-strip">'+slider(governanceYears(),
        'governance-year-slider','Sampled About-page years')+'</div>'+
