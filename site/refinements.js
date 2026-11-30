@@ -140,29 +140,25 @@
     const g=state.governance;
     if(!g)return '<div class="governance-reading-heading"><h1 class="page-title">The governance of a destination</h1><p>Loading governance records…</p></div>';
     const org=R.find(x=>x[0]===state.region)?.[1]||'Regional organization';
-    const {snapshot,source,unavailable,entries,verified,counts,sectorFor}=governanceSample(g,state.region,state.year);
+    const {snapshot,source,unavailable,verified,counts,sectorFor}=governanceSample(g,state.region,state.year);
     const n=verified.length,coverage=snapshot?snapshot.coverage_status:g.snapshots?'No sampled period':'Legacy register — unpaired';
+    const warning=unavailable||!n?'Unavailable':/conflict/i.test(coverage)?'Conflicting sources':/partial|incomplete/i.test(coverage)?'Partial list':!snapshot?'Unpaired observation':'';
     const sourceLink=(r,label)=>safeUrl(r?.source_url)?'<a href="'+esc(safeUrl(r.source_url))+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>':'';
-    const sourceNotes=source?'<details class="gov-source-details"><summary>Source and evidence notes</summary><p><b>'+esc(source.title)+'</b> · '+esc(source.publisher||'Publisher not stated')+'</p><p>'+esc(source.notes||'No additional source notes.')+'</p></details>':'';
-    const note=snapshot?snapshot.publication_note:'No explicit About-page pairing in this register. Dates identify observations, not exact tenure.';
-    const dateLine=snapshot?'<div class="gov-dates"><span>About capture <b>'+esc(snapshot.about_capture_date)+'</b></span><span>Board observation <b>'+esc(snapshot.board_observation_date||'Unavailable')+'</b></span><span>'+esc(snapshot.board_observation_basis||'No observation recovered')+'</span></div>':'';
-    const header='<section class="gov-snapshot" data-governance-sample="'+esc(state.region+'|'+state.year)+'"><div class="gov-snapshot-title"><h2>'+esc(org)+' · '+esc(state.year??'No sample')+'</h2><span class="gov-coverage">'+esc(coverage)+'</span></div>'+dateLine+'<p class="gov-publication-note">'+esc(note)+'</p></section>';
-    const roster=n?'<div class="gov-roster-head"><span>Listed person / role</span><span>Documented affiliation / category</span></div>'+verified.map(r=>{
+    const dates='<div class="gov-dates"><span><b>'+esc(org)+' · '+esc(state.year??'No sample')+'</b></span>'+(snapshot?'<span>About: '+esc(snapshot.about_capture_date)+'</span><span>Board: '+esc(snapshot.board_observation_date||'Unavailable')+'</span>':'')+(warning?'<span class="gov-coverage">'+esc(warning)+'</span>':'')+'</div>';
+    const roster=n?'<div class="gov-roster-head"><span>Name / role</span><span>Affiliation / category</span></div>'+verified.map(r=>{
       const sector=sectorFor(r),color=counts.find(c=>c.label===sector).color;
-      return '<article class="gov-member" data-record-id="'+esc(r.record_id)+'"><div><b>'+esc(r.member_name||'Name unavailable')+'</b><span class="gov-role">'+esc(r.role||'Role not stated')+'</span></div><div><span>'+esc(r.affiliation||'Affiliation not stated')+'</span><span class="gov-member-sector"><i style="background:'+color+'"></i>'+esc(sector)+'</span>'+(r.notes?'<details class="gov-member-notes"><summary>Record notes</summary><p>'+esc(r.notes)+'</p></details>':'')+'</div></article>';
-    }).join(''):'<p class="gov-empty">'+(unavailable?'No qualifying board observation was recovered for this sample.':'No verified records in the selected observation.')+'</p>';
+      return '<article class="gov-member" data-record-id="'+esc(r.record_id)+'"><div><b>'+esc(r.member_name||'Name unavailable')+'</b><span class="gov-role">'+esc(r.role||'Role not stated')+'</span></div><div><span>'+esc(r.affiliation||'Affiliation not stated')+'</span><span class="gov-member-sector"><i style="background:'+color+'"></i>'+esc(sector)+'</span></div></article>';
+    }).join(''):'<p class="gov-empty">'+(unavailable?'No board list recovered for this sample.':'No eligible board records in the selected observation.')+'</p>';
     const summary=n?'<div class="gov-composition-list">'+counts.map(c=>'<div class="gov-sector-row" data-sector="'+esc(c.label)+'" data-count="'+c.count+'"><div class="gov-sector-label"><span><i style="background:'+c.color+'"></i>'+esc(c.label)+'</span><b>'+c.count+' / '+n+'</b></div><div class="gov-sector-track"><span style="width:'+(100*c.count/n)+'%;background:'+c.color+'"></span></div></div>').join('')+'</div>':'<p class="gov-empty">Composition unavailable. Missing evidence is not a zero-member board.</p>';
-    const excluded=entries.filter(r=>String(r.verification_status).toLowerCase()!=='verified');
-    const excludedNotes=excluded.length?'<details class="gov-source-details"><summary>'+excluded.length+' pending or excluded record'+(excluded.length===1?'':'s')+' in selected source</summary>'+excluded.map(r=>'<p><b>'+esc(r.member_name)+' · '+esc(r.verification_status)+'</b><br>'+esc(r.notes||'')+'</p>').join('')+'</details>':'';
     return '<div class="corner-meta">THOMPSON RIVERS UNIVERSITY | CMNS 3500 | FALL 2026</div>'+
       '<header class="governance-reading-heading"><div><h1 class="page-title">The governance of a destination</h1>'+
-      '<p class="page-subtitle">Documented board observations paired with About-page captures</p></div>'+
+      '<p class="page-subtitle">Exploratory board research paired with About-page captures</p></div>'+
       readingSourceTools('governance')+'</header>'+tabs()+
       '<div class="selected-region"><span>'+esc(org)+'</span><span class="selected-period">'+esc(state.year||'NO DATE')+' / SAMPLED PERIOD</span></div>'+timeline()+
-      '<div class="governance-layout gov-snapshot-layout">'+header+
-      '<div class="gov-snapshot-columns"><section class="gov-roster-panel"><h3>Published roster <span>'+n+' listed'+(n?'':' · unavailable')+'</span></h3><div class="board-roster gov-roster-scroll" tabindex="0" aria-label="Selected published roster">'+roster+'</div></section>'+
-      '<section class="gov-composition-panel"><h3>Affiliation composition</h3><div class="gov-composition-scroll">'+summary+'<p class="gov-method">Affiliation categories are machine-proposed, awaiting researcher review. They describe documented institutional affiliations, not the interests represented by a person. Unknown includes unclassified affiliations.</p>'+sourceNotes+excludedNotes+'</div></section></div>'+
-      '<div class="board-footnote gov-footer">'+(source?sourceLink(source,snapshot&&unavailable?'About-page evidence':'Selected roster source'):'')+' <button type="button" class="panel-action" data-open-sources>View source register ↗</button><span>Listed records only; dates do not establish continuous tenure, legal board size or voting rights.</span></div></div>';
+      '<div class="governance-layout gov-snapshot-layout" data-governance-sample="'+esc(state.region+'|'+state.year)+'" data-coverage="'+esc(coverage)+'">'+
+      '<div class="gov-snapshot-columns"><section class="gov-roster-panel"><header class="gov-roster-heading"><h3>Reported board members'+(n?'<span>'+n+' listed</span>':'')+'</h3>'+dates+'</header><div class="board-roster gov-roster-scroll" tabindex="0" aria-label="Reported board members">'+roster+'</div></section>'+
+      '<section class="gov-composition-panel"><h3>Affiliation composition</h3><div class="gov-composition-scroll">'+summary+'</div></section></div>'+
+      '<div class="board-footnote gov-footer"><div class="gov-footer-links">'+(source?sourceLink(source,snapshot&&unavailable?'About-page evidence':'View original source'):'')+' <button type="button" class="panel-action" data-open-sources>Source register ↗</button></div><p class="gov-disclosure">Governance records and affiliation classifications were compiled by Codex with support from ChatGPT and have not been fully verified by the researcher. Published board lists may be incomplete or conflicting. Affiliations do not establish whose interests members represent.</p></div></div>';
   };
 
   readingFooter=function readingFooterSourceOnly(rows,source,reviewMode){

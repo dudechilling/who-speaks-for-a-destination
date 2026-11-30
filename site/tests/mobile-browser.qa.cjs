@@ -130,7 +130,7 @@ async function checkGovernance(browser,size){
   const page=await ctx.newPage();let stale=0;
   await page.route(/\/data\/governance\.xlsx(?:\?.*)?$/,route=>{stale++;return route.abort();});
   await page.goto(base+'/#governance');
-  await page.locator('.gov-snapshot').waitFor();
+  await page.locator('.gov-snapshot-layout[data-governance-sample]').waitFor();
   const select=async(region,year,count,status)=>{
    await page.locator('[data-region="'+region+'"]').first().click();
    const expectedYears={island:[2002,2008,2021,2026],thompson:[2002,2004,2006,2009,2017,2024,2026],kootenay:[1998,2004,2009,2026],northern:[2000,2005,2006,2012,2022,2026],cariboo:[2001,2026]};
@@ -139,7 +139,17 @@ async function checkGovernance(browser,size){
    await page.locator('.governance-date-strip [data-year="'+year+'"]').click();
    const panel=page.locator('[data-governance-sample="'+region+'|'+year+'"]');await panel.waitFor();
    assert.equal(await page.locator('.gov-member').count(),count);
-   if(status)assert.match(await panel.locator('.gov-coverage').innerText(),status);
+   if(status)assert.match(await panel.getAttribute('data-coverage'),status);
+   assert.equal(await panel.locator('.gov-roster-panel h3').innerText().then(s=>s.startsWith('Reported board members')),true);
+   assert.equal(await panel.locator('.gov-snapshot,.gov-method,.gov-member-notes,.gov-source-details,.gov-publication-note').count(),0,'No research administration boxes or record notes');
+   const disclosure=panel.locator('.gov-disclosure');
+   assert.match(await disclosure.innerText(),/compiled by Codex with support from ChatGPT and have not been fully verified by the researcher/);
+   assert.match(await disclosure.innerText(),/incomplete or conflicting/);
+   const geometry=await panel.evaluate(n=>{
+    const columns=n.querySelector('.gov-snapshot-columns'),footer=n.querySelector('.gov-footer'),c=columns.getBoundingClientRect(),f=footer.getBoundingClientRect(),v=document.querySelector('#view').getBoundingClientRect();
+    return {below:f.top>=c.bottom-1,within:innerWidth<=820||f.bottom<=v.bottom+2,width:f.width,contentFits:footer.scrollWidth<=footer.clientWidth+2};
+   });
+   assert.ok(geometry.below&&geometry.within&&geometry.contentFits,JSON.stringify(geometry));
    const sectors=await page.locator('.gov-sector-row').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.count)));
    assert.equal(sectors.reduce((a,b)=>a+b,0),count);
    assert.equal(await page.locator('.gov-snapshot-columns').evaluate(n=>n.scrollWidth<=n.clientWidth+2),true);
@@ -147,14 +157,22 @@ async function checkGovernance(browser,size){
    return panel;
   };
   await select('island',2026,7,/Conflicting published lists/);
+  assert.equal(await page.locator('.gov-coverage').innerText(),'Conflicting sources');
   assert.match(await page.locator('.gov-dates').innerText(),/2026-11-09[\s\S]*2026-10-20/);
   await page.screenshot({path:path.join(screenshots,'governance-island-2026-'+size.width+'.png')});
+  await page.locator('.gov-footer [data-open-sources]').click();
+  await page.locator('#sources-modal').waitFor({state:'visible'});
+  assert.ok(await page.locator('#modal-body .source-item').count()>0);
+  await page.locator('#sources-modal .close-modal').click();
+  await page.locator('#sources-modal').waitFor({state:'hidden'});
   await select('kootenay',1998,25,/Published term list/);
+  assert.equal(await page.locator('.gov-coverage').count(),0);
   assert.match(await page.locator('.gov-dates').innerText(),/1998-12-05[\s\S]*1999-02-04/);
   await select('northern',2026,7,/Published separate observation/);
   assert.match(await page.locator('.board-roster').innerText(),/Sean Martin/);
   assert.doesNotMatch(await page.locator('.board-roster').innerText(),/Blair Mirau/);
   await select('northern',2022,0,/Unavailable/);
+  assert.equal(await page.locator('.gov-coverage').innerText(),'Unavailable');
   assert.match(await page.locator('.gov-composition-panel').innerText(),/Missing evidence is not a zero-member board/);
   await page.screenshot({path:path.join(screenshots,'governance-unavailable-'+size.width+'.png')});
   await select('cariboo',2026,7,/Published list/);
@@ -166,7 +184,7 @@ async function checkGovernance(browser,size){
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  try{
-  for(const size of [{width:1440,height:900},{width:390,height:844}])await checkGovernance(browser,size);
+  for(const size of [{width:1240,height:1000},{width:1440,height:900},{width:390,height:844}])await checkGovernance(browser,size);
   for(const size of [{width:1666,height:840},{width:1440,height:900},{width:1024,height:700},...sizes])await checkHomeBlurbs(browser,size);
   for(const size of sizes){
    const ctx=await browser.newContext({viewport:size,deviceScaleFactor:1,isMobile:true,hasTouch:true});
