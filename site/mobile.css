@@ -894,3 +894,21 @@
 .trend-legend input{accent-color:#345e40;margin:2px 0 0;flex:none}
 .trend-legend i{width:10px;height:10px;flex:none;margin-top:3px;border-radius:2px}
 @media(max-width:820px){.trend-layout{display:flex;flex-direction:column;overflow:visible;gap:10px}.trend-legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));overflow:visible}.trend-plot{width:100%}.trend-svg{min-width:620px}.comparison-section-inner{justify-content:flex-start}.comparison-sort{margin-left:auto}.comparison-number b{font-size:14px}}
+
+/* Keep the entire time axis visible at desktop sizes; keep controls near their labels. */
+.comparison-section-inner{justify-content:flex-start;gap:12px}
+.comparison-sort{margin-left:0}
+.trend-sample{font:10px var(--sans);fill:#536b52}
+@media(min-width:821px){
+ .trend-layout{grid-template-rows:minmax(0,1fr);overflow:hidden}
+ .trend-plot{align-self:stretch;min-height:0;display:flex;align-items:center}
+ .trend-svg{height:100%;width:100%;min-width:0;max-height:none}
+ .trend-legend{max-height:100%;align-self:stretch}
+}
+@media(min-width:1280px){
+ #view .lm-clean-table .reading-heading{min-height:0!important;padding:20px 0 9px!important;align-items:flex-end!important}
+ #view .lm-clean-table .reading-heading .page-title{font-size:clamp(36px,3.05vw,52px)!important;line-height:1.04!important;margin:0 0 4px!important}
+ #view .lm-clean-table .reading-heading .page-title br{display:none}
+ #view .lm-clean-table .reading-heading .page-subtitle{font-size:14px!important;line-height:1.25!important;max-width:none}
+}
+@media(max-width:820px){.trend-plot .trend-svg{height:auto;max-height:none}.comparison-section-inner{max-width:320px}.comparison-sort{margin:0}}
