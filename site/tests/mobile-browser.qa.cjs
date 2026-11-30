@@ -67,24 +67,24 @@ async function check(page,size,route){
    const ctx=await browser.newContext({viewport:size,deviceScaleFactor:1,isMobile:true,hasTouch:true});
    const page=await ctx.newPage();
    for(const route of Object.keys(selectors))await check(page,size,route);
-   // Source-only workbook review is enabled, not clause coding.
+   // Exercise the current workbook coding mode without changing research annotations.
    await page.goto(base+'/#language');
    await page.locator('.reading-language .reading-annotations h2').waitFor();
    assert.match(await page.locator('.reading-annotations').innerText(),/Not coded yet|Represented beneficiaries/);
    const dockRoutes=await page.locator('#dock a').evaluateAll(nodes=>nodes.map(node=>node.dataset.route));
    assert.deepEqual(dockRoutes,['profiles','language','governance','corpus','home']);
+   assert.deepEqual(await page.locator('[data-language-view]').allTextContents(),['Captures','Trends','Tables']);
+   await page.locator('[data-region="island"]').first().click();
+   await page.locator('[data-year="2002"]').first().click();
    await page.locator('.reading-workbook-details summary').click();
-   await page.locator('[data-source-review]').click();
-   await page.getByRole('heading',{name:'Review source text'}).waitFor();
-   assert.equal(await page.locator('[data-code]').count(),0);
-   await page.locator('#source-note').fill('Test-only source review note');
-   await page.locator('[data-language-mode="analysis"]').click();
-   await page.locator('.reading-language .reading-annotations h2').waitFor();
+   await page.getByRole('button',{name:'Code clauses',exact:true}).click();
+   await page.locator('.page-coding-progress').waitFor();
+   await page.locator('[data-manual-clause]').first().waitFor();
+   await page.screenshot({path:path.join(screenshots,size.width+'-coding-mode.png')});
    await page.locator('.reading-workbook-details summary').click();
-   await page.locator('[data-source-review]').click();
-   await page.locator('#source-note').waitFor();
-   assert.equal(await page.locator('#source-note').inputValue(),'Test-only source review note');
-   await page.screenshot({path:path.join(screenshots,size.width+'-source-review.png')});
+   await page.getByRole('button',{name:'Exit coding mode',exact:true}).click();
+   await page.locator('.analysis-overview').waitFor();
+   assert.equal(await page.locator('.reading-workbook-details summary').getAttribute('data-workbook-state'),'baseline');
    await page.goto(base+'/#home');
    await page.locator('.slide-tab').first().waitFor();
    assert.equal(await page.locator('.slide-tab').count(),3);
@@ -102,6 +102,9 @@ async function check(page,size,route){
    await page.locator('[data-slide="2"][aria-pressed="true"]').waitFor();
    if(size.width===390){
      await page.goto(base+'/#language');
+     await page.locator('.reading-language .reading-flow').waitFor();
+     await page.locator('[data-region="island"]').first().click();
+     await page.locator('[data-year="2002"]').first().click();
      assert.equal(await page.locator('.reading-language [data-excerpt]').count(),0);
      assert.ok((await page.locator('.reading-flow').innerText()).trim().length>20);
      assert.match(await page.locator('.reading-annotations').innerText(),/Not coded yet|Represented beneficiaries/);
@@ -116,7 +119,8 @@ async function check(page,size,route){
      await page.screenshot({path:path.join(screenshots,'390-language-table.png')});
      await scroll.evaluate(n=>{n.scrollLeft=n.scrollWidth;});
      assert.ok(await scroll.evaluate(n=>n.scrollLeft>0),'Year columns must scroll on a phone');
-     await page.locator('.comparison-note').scrollIntoViewIfNeeded();
+     assert.equal(await scroll.locator('.comparison-footnote').count(),0,'Table note belongs outside the scroll container');
+     await page.locator('.comparison-footnote').scrollIntoViewIfNeeded();
      assert.ok(await page.locator('.comparison-note').evaluate(n=>{const r=n.getBoundingClientRect(),v=document.querySelector('#view').getBoundingClientRect();return r.bottom<=v.bottom+2&&r.top>=v.top-2;}),'Last comparison content must be reachable');
    }
    await ctx.close();
