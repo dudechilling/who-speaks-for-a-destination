@@ -148,6 +148,8 @@ function routeFromHash(){
   const path=location.hash.slice(1)||'home';
   state.languageMode=path==='adjudicator'?'review':'analysis';
   state.route=['home','profiles','language','governance','corpus','ai-disclosure'].includes(path)?path:path==='adjudicator'?'language':'home';
+  if(state.route==='home'){state.slide=0;carouselDirection='next';}
+  if(state.route==='profiles'){state.region='island';state.selected=null;}
   if(path==='adjudicator')history.replaceState(null,'',location.pathname+location.search+'#language');
 }
 window.addEventListener('hashchange',()=>{routeFromHash();chooseYear(true);render()});
