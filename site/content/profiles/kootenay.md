@@ -8,4 +8,13 @@ The organization's 2026 company profile introduces destination stewardship, clim
 
 Kootenay Rockies Tourism's evolution reflects a broadening of institutional responsibilities without abandoning its industry-led governance model. Commercial interests remain central to its identity, but its contemporary language increasingly situates tourism within the economic, environmental and social conditions of the region.
 
+## Sources
+
+- [Tourism Rockies — archived About page (December 5, 1998)](https://web.archive.org/web/19981205223054/http://www.bcrockies.com/html/about_us.html)
+- [Kootenay Rockies Tourism — archived About page (August 19, 2004)](https://web.archive.org/web/20040819051825/http://www.kootenayrockies.com/members/infocentre/ourorg/aboutus.html)
+- [Kootenay Rockies Tourism — archived About page (May 13, 2009)](https://web.archive.org/web/20090513090422/http://www.krtourism.ca/aboutus/)
+- [Kootenay Rockies Tourism — Company Profile](https://www.krtourism.ca/company-profile/)
+
+[Visit the current Kootenay Rockies Tourism website](https://www.krtourism.ca/)
+
 [Visit the current Kootenay Rockies Tourism website](https://www.krtourism.ca/)
