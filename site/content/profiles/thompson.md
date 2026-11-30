@@ -1,9 +1,11 @@
-Editorial placeholder — this profile will be replaced following verification of both About-page language and governance sources.
+The Thompson Okanagan Tourism Association (TOTA) traces its origins to the Okanagan Valley Tourist Association, established in 1957. Originally serving a considerably smaller region, the association subsequently became the Okanagan Similkameen Tourist Association before adopting its current name in 1997.
 
-The Thompson Okanagan profile will begin with the names, mandate and organizational form recorded in each selected capture. Those sources will provide a bounded view of how the association describes its relationship with the tourism industry, regional communities, destination development and wider provincial institutions. The wording is the object of analysis: a statement of responsibility or a named beneficiary does not, by itself, establish policy implementation or the distribution of benefits.
+Its 2002 About page articulated an unmistakably commercial mandate: increasing tourism revenue and market share. Membership provided access to co-operative marketing funds, promotional opportunities and industry contacts. Members were the predominant explicitly represented beneficiaries.
 
-The next layer will identify directors recorded for the corresponding periods and distinguish a board seat, employer, sector association and geographic constituency. Where a professional background is not documented, the final dataset will record an unknown rather than infer membership or representation. Any apparent relationship between governance and institutional priorities will remain a comparison, not a causal claim.
+TOTA abandoned its paid-membership model in 2009 in favour of a stakeholder model. Its 2012 regional tourism strategy, Embracing Our Potential, preceded Destination BC's provincewide destination-development initiative by four years. The region received Biosphere destination certification in 2017 and joined the International Network of Sustainable Tourism Observatories in 2019, introducing formal sustainability monitoring into its activities.
 
-This provisional text marks space for two verified narratives: what the organization said publicly and who formally participated in governing it. The completed profile will make source dates, organizational changes and uncertainties visible to readers. Missing years will remain missing rather than being converted into continuous annual history.
+By 2026, TOTA's About page described its mandate through industry development, destination stewardship and destination development. Residents and communities appeared as represented beneficiaries alongside the tourism industry, while destination marketing no longer appeared among the coded priorities on the sampled page.
+
+Unlike Vancouver Island, TOTA has expanded its responsibilities without a comparable transformation of its institutional identity. Its contemporary mandate extends beyond commercial promotion, while the association continues to describe itself as industry-led.
 
 [Visit the current Thompson Okanagan Tourism Association website](https://www.totabc.org/)
