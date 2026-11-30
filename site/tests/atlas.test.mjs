@@ -56,6 +56,8 @@ test('paired governance observations use snapshot source IDs and preserve gaps a
  assert.equal(g.snapshots.length,language.docs.length);
  const regions={'Vancouver Island':'island','Thompson Okanagan':'thompson','Kootenay Rockies':'kootenay','Northern BC':'northern','Cariboo Chilcotin Coast':'cariboo'};
  let total=0,gaps=0,unknown=0;
+ const expected={"Accommodation":58,"Food and beverage":11,"Transportation":22,"Recreation and culture":60,"Tourism services":41,"Business associations":9,"Government":19,"Indigenous governance":4,"Community organizations":0,"Other economic activities":28,"Unknown":34}, totals=Object.fromEntries(Object.keys(expected).map(k=>[k,0]));
+ assert.equal(g.legacySectors,false);assert.equal(g.board.length,289);assert.ok(g.board.every(r=>Object.hasOwn(expected,r.sector)));
  for(const s of g.snapshots){
   const region=regions[s.organization],year=Number(s.sample_year),d=language.docs.find(d=>d.id===s.about_source_id);
   assert.ok(d&&d.region===region&&d.year===year,'About-page pairing '+s.about_source_id);
@@ -65,8 +67,13 @@ test('paired governance observations use snapshot source IDs and preserve gaps a
   assert.equal(sample.counts.reduce((sum,c)=>sum+c.count,0),sample.verified.length);
   if(sample.unavailable){gaps++;assert.equal(sample.verified.length,0);}
   total+=sample.verified.length;unknown+=sample.counts.find(c=>c.label==='Unknown').count;
+  for(const c of sample.counts){assert.ok(Object.hasOwn(expected,c.label));totals[c.label]+=c.count;}
  }
- assert.equal(total,286);assert.equal(gaps,3);assert.equal(unknown,32);
+ assert.equal(total,286);assert.equal(gaps,3);assert.equal(unknown,34);assert.deepEqual(totals,expected);
+ const early=governanceSample(g,'island',2002);
+ assert.deepEqual(Object.fromEntries(early.counts.map(c=>[c.label,c.count])),{"Accommodation":2,"Food and beverage":0,"Transportation":1,"Recreation and culture":4,"Tourism services":7,"Business associations":6,"Government":5,"Indigenous governance":0,"Community organizations":0,"Other economic activities":2,"Unknown":1});
+ assert.equal(early.verified.find(r=>r.affiliation==='Tourism Nanaimo').sector,'Tourism services');
+ assert.ok(early.verified.filter(r=>/Chamber/.test(r.affiliation)).every(r=>r.sector==='Business associations'));
  assert.deepEqual([...governanceRegionYears(g,'northern')],[2000,2005,2006,2012,2022,2026]);
  const vi=governanceSample(g,'island',2026);assert.equal(vi.verified.length,7);assert.equal(vi.snapshot.coverage_status,'Conflicting published lists');
  assert.equal(governanceSample(g,'kootenay',1998).snapshot.board_observation_date,'1999-02-04');

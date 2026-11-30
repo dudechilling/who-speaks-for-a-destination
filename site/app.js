@@ -76,6 +76,19 @@ function parseLanguage(ab,name='language.xlsx'){
  return {name,docs,clauses,workbookBytes:ab,years:[...new Set(docs.map(d=>d.year).filter(Number.isFinite))].sort((a,b)=>a-b),rows:clauses.length};
 }
 const GOVERNANCE_SECTORS=[
+ ['Accommodation','#728eb2'],
+ ['Food and beverage','#b48951'],
+ ['Transportation','#8178a9'],
+ ['Recreation and culture','#5f955f'],
+ ['Tourism services','#438b83'],
+ ['Business associations','#ab774e'],
+ ['Government','#416b8b'],
+ ['Indigenous governance','#967443'],
+ ['Community organizations','#b76f64'],
+ ['Other economic activities','#657c73'],
+ ['Unknown','#a4ada0']
+];
+const LEGACY_GOVERNANCE_SECTORS=[
  ['Food and Beverage','#b48951'],
  ['Accommodations','#728eb2'],
  ['Recreation','#5f955f'],
@@ -95,6 +108,14 @@ function parseGovernance(ab,name='governance.xlsx'){
  if(!has(b,fields)||!has(s,sourceFields))throw Error('Governance Board or Sources schema is not recognized.');
  if(t&&!has(t,snapshotFields))throw Error('Governance Snapshots schema is not recognized.');
  const board=rows(b,0),sources=rows(s,0),snapshots=t?rows(t,0):null;
+ // Imported earlier workbooks retain their own taxonomy; never reinterpret
+ // the old Community/Services labels as revised institutional categories.
+ const currentLabels=new Set(GOVERNANCE_SECTORS.map(([label])=>label));
+ const legacyLabels=new Set(LEGACY_GOVERNANCE_SECTORS.map(([label])=>label));
+ const legacy=board.some(r=>legacyLabels.has(r.sector)&&!currentLabels.has(r.sector));
+ const revised=board.some(r=>currentLabels.has(r.sector)&&!legacyLabels.has(r.sector));
+ if(legacy&&revised)throw Error('Governance workbook mixes earlier and revised affiliation categories. Use one classification scheme.');
+ const legacySectors=legacy&&!revised;
  const sourceMap=new Map(sources.map(r=>[String(r.source_id),r]));
  if(snapshots){
   const keys=new Set(),ids=new Set();
@@ -114,7 +135,7 @@ function parseGovernance(ab,name='governance.xlsx'){
   }
  }
  const years=[...new Set((snapshots?snapshots.map(r=>Number(r.sample_year)):[...board.map(r=>dateYear(r.record_date)),...sources.map(r=>dateYear(r.document_date)||dateYear(r.capture_date))]).filter(Number.isFinite))].sort((a,b)=>a-b);
- return {name,board,sources,snapshots,years,rows:board.length};
+ return {name,board,sources,snapshots,years,legacySectors,rows:board.length};
 }
 function governanceRegionYears(g,region){
  if(!g)return [];
@@ -127,8 +148,9 @@ function governanceSample(g,region,year){
  const unavailable=!!snapshot&&String(snapshot.coverage_status).toLowerCase()==='unavailable';
  const entries=!g||unavailable?[]:g.snapshots?(snapshot?g.board.filter(r=>rid(r.organization)===region&&String(r.source_id)===String(snapshot.source_id)):[]):g.board.filter(r=>rid(r.organization)===region&&dateYear(r.record_date)===year);
  const verified=entries.filter(r=>String(r.verification_status).toLowerCase()==='verified');
- const sectorFor=r=>GOVERNANCE_SECTORS.some(([label])=>label===r.sector)?r.sector:'Unknown';
- const counts=GOVERNANCE_SECTORS.map(([label,color])=>({label,color,count:verified.filter(r=>sectorFor(r)===label).length}));
+ const palette=g?.legacySectors?LEGACY_GOVERNANCE_SECTORS:GOVERNANCE_SECTORS;
+ const sectorFor=r=>palette.some(([label])=>label===r.sector)?r.sector:'Unknown';
+ const counts=palette.map(([label,color])=>({label,color,count:verified.filter(r=>sectorFor(r)===label).length}));
  return {snapshot,source,unavailable,entries,verified,counts,sectorFor};
 }
 window.AtlasParse={parseLanguage,parseGovernance,governanceSample,governanceRegionYears};

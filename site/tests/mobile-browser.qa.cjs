@@ -156,6 +156,13 @@ async function checkGovernance(browser,size){
    assert.equal(await page.locator('.gov-footer a').count(),1);
    return panel;
   };
+  await select('island',2002,28,/Published list/);
+  const revisedCounts=await page.locator('.gov-sector-row').evaluateAll(nodes=>Object.fromEntries(nodes.map(n=>[n.dataset.sector,Number(n.dataset.count)])));
+  assert.deepEqual(revisedCounts,{"Accommodation":2,"Food and beverage":0,"Transportation":1,"Recreation and culture":4,"Tourism services":7,"Business associations":6,"Government":5,"Indigenous governance":0,"Community organizations":0,"Other economic activities":2,"Unknown":1});
+  const nanaimo=page.locator('.gov-member').filter({hasText:'Tourism Nanaimo'});
+  assert.equal(await nanaimo.locator('.gov-member-sector').innerText(),'Tourism services');
+  assert.match(await page.locator('.gov-disclosure').innerText(),/IRTS 2008 \/ ISIC Rev\. 4/);
+  await page.screenshot({path:path.join(screenshots,'governance-island-2002-'+size.width+'.png')});
   await select('island',2026,7,/Conflicting published lists/);
   assert.equal(await page.locator('.gov-coverage').innerText(),'Conflicting sources');
   assert.match(await page.locator('.gov-dates').innerText(),/2026-11-09[\s\S]*2026-10-20/);

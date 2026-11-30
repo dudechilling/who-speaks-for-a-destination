@@ -10,7 +10,7 @@ A workbook-backed research atlas for CMNS 3500 at Thompson Rivers University.
 
 Human review is recorded separately in human_* fields. Empty review fields are not accepted findings. Only some headings and paragraph boundaries have been checked against original captures; the boundary_basis column distinguishes screenshot-checked, DOM-locator and unverified groups. The website shows selected indexed passages, not necessarily entire historical webpages.
 
-**Governance — distinct evidence template:** [governance.xlsx](governance.xlsx) contains README, Board and Sources worksheets. It is not a duplicate language-coding workbook. The Governance timeline remains disabled where no dated evidence exists.
+**Governance — exploratory evidence register:** [governance.xlsx](governance.xlsx) contains README, Board, Sources and Snapshots. It pairs 23 sampled About-page periods with 20 selected board observations and three explicit gaps. Its machine-proposed affiliation categories adapt IRTS 2008 and ISIC Rev. 4 for governance analysis; definitions, prior labels and coding rationales are retained in the workbook. The roster evidence and categories have not been fully verified by the researcher.
 
 The [source register](corpus/sources.csv) and [methodology](methodology.md) document source selection, attribution, scope and uncertainty. Timeline dates are source observations, not automatically the original publication dates.
 
