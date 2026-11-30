@@ -979,3 +979,10 @@
 .guide-worked-example dd{margin:0;overflow-wrap:anywhere}
 .guide-worked-example>p{font-size:12px;line-height:1.45;margin:5px 0 0}
 @media(min-width:821px){.trend-plot{justify-content:flex-start}}
+
+
+/* Preserve inline enumerations without splitting a clause or changing offsets. */
+.reading-inline-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 15px;margin:8px 0 12px;padding:0}
+.reading-inline-list>[role="listitem"]{display:block;position:relative;padding-inline-start:14px;min-width:0;overflow-wrap:break-word}
+.reading-inline-list>[role="listitem"]::before{content:"";position:absolute;inset-inline-start:2px;top:.65em;width:5px;height:5px;background:#527e59}
+@media(max-width:480px){.reading-inline-list{grid-template-columns:minmax(0,1fr)}}

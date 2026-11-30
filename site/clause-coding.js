@@ -221,6 +221,18 @@ function grammaticalSpans(r){
   add(item.start,item.end,label('Participant roles',item.role),roleHue(item.role),'participant');
  return spans;
 }
+// A source block may contain a list which is part of one grammatical clause.
+// The workbook stores item starts, not replacement text; DOM text and UTF-16
+// offsets remain identical, including the original spaces between list items.
+function inlineListStarts(b,t,start,end){
+ if(start!==0||end!==t.length||!String(b.list_marker||'').startsWith('inline-bullets:'))return [];
+ const marker=String(b.list_marker);
+ if(!/^inline-bullets:\d+(?:,\d+)+$/.test(marker))return [];
+ const starts=marker.slice('inline-bullets:'.length).split(',').map(Number);
+ if(starts.length>100||!t.slice(0,starts[0]).trimEnd().endsWith(':'))return [];
+ if(!starts.every((x,i)=>Number.isInteger(x)&&x>0&&x<t.length&&/\s/.test(t[x-1])&&!/\s/.test(t[x])&&(i===0||x>starts[i-1])))return [];
+ return starts;
+}
 function blockMarkup(b,visible){
  if(!primary(b))return esc(visible);
  const t=txt(b),start=t.indexOf(visible);if(start<0)return esc(visible);
@@ -229,10 +241,12 @@ function blockMarkup(b,visible){
  const selectedRecord=!enabled?rs.find(r=>r.clause_id===selected&&coded(r)):null;
  const grammar=selectedRecord?grammaticalSpans(selectedRecord):[];
  const endpoints=r=>[r.start_offset,r.end_offset,...(!enabled&&coded(r)&&lens==='process_type'&&Number.isInteger(r.process_start)&&Number.isInteger(r.process_end)?[r.start_offset+r.process_start,r.start_offset+r.process_end]:[]),...(r===selectedRecord?grammar.flatMap(x=>[x.start,x.end]):[])];
- const pts=[...new Set([start,end,...rs.flatMap(r=>endpoints(r).map(limit))])].sort((a,b)=>a-b);
+ const listStarts=inlineListStarts(b,t,start,end);
+ const pts=[...new Set([start,end,...listStarts,...rs.flatMap(r=>endpoints(r).map(limit))])].sort((a,b)=>a-b);
  let out='';
  for(let i=0;i<pts.length-1;i++){
   const a=pts[i],z=pts[i+1],cover=rs.filter(r=>r.start_offset<=a&&r.end_offset>=z),pick=cover.find(r=>r.clause_id===selected);
+  if(listStarts.includes(a))out+=a===listStarts[0]?'<span class="reading-inline-list" role="list" aria-label="Tourism products"><span role="listitem">':'</span><span role="listitem">';
   const matching=lensFilter?cover.filter(r=>categories(r,lens).includes(lensFilter)):cover;
   const r=pick||matching.slice().sort((x,y)=>(x.end_offset-x.start_offset)-(y.end_offset-y.start_offset))[0]||cover.slice().sort((x,y)=>(x.end_offset-x.start_offset)-(y.end_offset-y.start_offset))[0];
   let keys=[];
@@ -248,6 +262,7 @@ function blockMarkup(b,visible){
    out+='<span role="button" tabindex="0" class="manual-annotation'+(suggested(r)?' manual-suggestion':'')+selection+(style&&!selectedReading?' lens-mark':'')+'" data-manual-clause="'+esc(r.clause_id)+'" aria-pressed="'+!!pick+'"'+(style?' style="'+esc(style)+'"':'')+(description?' title="'+esc(description)+'" aria-label="'+esc(t.slice(a,z)+' · '+description)+'"':'')+(marks.length?' data-grammar="'+esc(marks.map(m=>m.kind).join(' '))+'"':'')+'>'+words+'</span>';
   }else out+=words;
  }
+ if(listStarts.length)out+='</span></span>';
  return '<span class="manual-source-block" data-source-block="'+esc(b.id)+'" data-base-offset="'+start+'"'+(enabled?' tabindex="0" aria-label="Source block. Select text, or press Enter to choose a clause."':'')+'>'+out+'</span>';
 }
 function lensToolbar(){

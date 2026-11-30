@@ -65,6 +65,7 @@ async function check(page,size,route){
  try{
   for(const size of sizes){
    const ctx=await browser.newContext({viewport:size,deviceScaleFactor:1,isMobile:true,hasTouch:true});
+   if(process.env.QA_BASELINE_XLSX)await ctx.route(/\/data\/language\.xlsx(?:\?.*)?$/,r=>r.fulfill({path:process.env.QA_BASELINE_XLSX,contentType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
    const page=await ctx.newPage();
    for(const route of Object.keys(selectors))await check(page,size,route);
    // Exercise the current workbook coding mode without changing research annotations.

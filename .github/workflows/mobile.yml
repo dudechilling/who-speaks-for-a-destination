@@ -35,6 +35,10 @@ jobs:
         run: |
           for file in site/language-workbook.js site/app.js site/reading-layout.js site/language-table.js site/refinements.js site/canonical-workflow.js site/clause-coding.js; do node --check "$file"; done
           node --test site/tests/*.mjs
+      - name: Stage immutable browser coding fixture
+        run: |
+          git fetch --no-tags --depth=1 origin 86a9aa49117b63df202664412cfea28c0e626bea
+          git show 86a9aa49117b63df202664412cfea28c0e626bea:RDMO_about_coding_review.xlsx > /tmp/rdmo-qa-baseline.xlsx
       - name: Fingerprint JavaScript and CSS as in deployment
         run: python scripts/version_site_assets.py --release "$GITHUB_SHA"
       - name: Install headless browser
@@ -42,6 +46,8 @@ jobs:
           npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.56.1
           npx playwright install --with-deps chromium
       - name: Test phone and tablet layouts
+        env:
+          QA_BASELINE_XLSX: /tmp/rdmo-qa-baseline.xlsx
         run: |
           python3 -m http.server 8844 --bind 127.0.0.1 --directory site > /tmp/mobile-site.log 2>&1 &
           for attempt in $(seq 1 30); do

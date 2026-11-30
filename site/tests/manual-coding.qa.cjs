@@ -4,7 +4,37 @@ const {chromium}=require('playwright');
 const base=process.env.MOBILE_QA_BASE||'http://127.0.0.1:18844';
 const out=process.env.CLAUSE_QA_DIR||'/tmp';
 (async()=>{const browser=await chromium.launch({headless:true,args:['--no-sandbox']});try{
- const ctx=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true}),p=await ctx.newPage(),errors=[];
+ // Verify the actual publication dataset before using the immutable coding QA fixture.
+ const actual=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true});
+ const live=await actual.newPage();live.setDefaultTimeout(12000);
+ await live.goto(base+'/#language');await live.locator('.reading-flow').waitFor();
+ await live.locator('[data-region="thompson"]').first().click();
+ await live.locator('[data-year="2002"]').first().click();
+ const source=live.locator('[data-source-block="TO-H-B017"]');
+ const items=['Agriculture','Golfing','Business Travel','Outdoor & Adventure','Culture/History','Skiing','Festival and Events','Touring','Fishing','Wine'];
+ await source.locator('.reading-inline-list [role="listitem"]').first().waitFor();
+ assert.deepEqual((await source.locator('[role="listitem"]').allTextContents()).map(x=>x.trim()),items);
+ assert.equal(await source.textContent(),'and consists of: '+items.join(' '),'DOM text must retain exact original offsets');
+ const annotations=source.locator('[data-manual-clause]');
+ if(await annotations.count()){
+  const ids=await annotations.evaluateAll(ns=>[...new Set(ns.map(n=>n.dataset.manualClause))]);
+  assert.equal(ids.length,1,'One annotation must span the complete enumeration');
+  await source.locator('[role="listitem"] [data-manual-clause]').first().click();
+  await live.locator('.manual-reading-detail').waitFor();
+ }
+ await source.scrollIntoViewIfNeeded();
+ await live.screenshot({path:path.join(out,'thompson-2002-list.png')});
+ await live.locator('.reading-workbook-details summary').click();await live.locator('[data-manual-mode]').click();
+ await live.locator('.page-coding-progress').waitFor();
+ assert.equal(await source.textContent(),'and consists of: '+items.join(' '));
+ const originalRange=await source.evaluate(n=>{const r=document.createRange();r.selectNodeContents(n);return r.toString();});
+ assert.equal(originalRange,'and consists of: '+items.join(' '));
+ await live.screenshot({path:path.join(out,'thompson-2002-list-coding.png')});
+ await actual.close();
+ const fixture=process.env.QA_BASELINE_XLSX;
+ const useFixture=async c=>{if(fixture)await c.route(/\/data\/language\.xlsx(?:\?.*)?$/,r=>r.fulfill({path:fixture,contentType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));};
+ const ctx=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true});await useFixture(ctx);
+ const p=await ctx.newPage(),errors=[];
  p.setDefaultTimeout(12000);p.on('pageerror',e=>errors.push(e.message));
  const codebookURLs=[];p.on('request',r=>{if(/\/content\/home\/codebook(?:\.[a-f0-9]+)?\.md(?:\?|$)/.test(r.url()))codebookURLs.push(r.url());});
  const check=async(s)=>{await p.locator(s).first().waitFor();};
@@ -310,7 +340,8 @@ const out=process.env.CLAUSE_QA_DIR||'/tmp';
  await p.reload();await check('.reading-flow');
  await p.locator('.reading-workbook-details summary[data-workbook-state="exported"]').waitFor();await p.locator('[data-region="island"]').first().click();await p.locator('[data-year="2008"]').first().click();await check('[data-manual-clause]');assert.ok(await p.locator('[data-manual-clause]').count()>=1);
  await ctx.close();
- const imported=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true}),m=await imported.newPage();m.setDefaultTimeout(12000);m.on('pageerror',e=>errors.push(e.message));
+ const imported=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await useFixture(imported);
+ const m=await imported.newPage();m.setDefaultTimeout(12000);m.on('pageerror',e=>errors.push(e.message));
  await m.goto(base+'/#language');await m.locator('.reading-flow').waitFor();
  await m.locator('[data-region="island"]').first().click();await m.locator('[data-year="2002"]').first().click();
  await m.locator('[data-manual-lens="represented_beneficiary"]').tap();

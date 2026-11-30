@@ -55,6 +55,14 @@ test('Source-by-source workbook preserves source blocks and reviewed clause anno
  const rebuilt=c.LanguageWorkbook.pack(c.XLSX,wb,fs.readFileSync(new URL('../content/home/codebook.md',import.meta.url),'utf8'));
  const newCode=c.XLSX.utils.sheet_to_json(rebuilt.Sheets.Codebook).find(r=>r.code==='destination_region');
  assert.equal(newCode.label,'Destination / region');assert.equal(newCode.section,'Beneficiaries and social groups');
+ const toSource=index.find(r=>r.source_id==='TO-H');
+ const toBlock=rows(toSource.worksheet).find(r=>r.block_id==='TO-H-B017');
+ assert.equal(toBlock.list_level,1);
+ const starts=toBlock.list_marker.replace(/^inline-bullets:/,'').split(',').map(Number);
+ const expectedItems=['Agriculture','Golfing','Business Travel','Outdoor & Adventure','Culture/History','Skiing','Festival and Events','Touring','Fishing','Wine'];
+ assert.deepEqual(Array.from(starts,(start,i)=>toBlock.original_text.slice(start,starts[i+1]).trim()),expectedItems);
+ const toPacked=c.XLSX.utils.sheet_to_json(rebuilt.Sheets['Thompson Okanagan 2002'],{defval:''});
+ assert.equal(toPacked.find(r=>r.block_id==='TO-H-B017'&&r.record_type!=='clause').list_marker,toBlock.list_marker);
  const contextualRows=c.XLSX.utils.sheet_to_json(rebuilt.Sheets['Vancouver Island 2026'],{defval:''});
  assert.ok(contextualRows.some(r=>r.block_id==='VI-C-B014'&&r.record_type!=='clause'));
  assert.ok(contextualRows.every(r=>r.analysis_scope===(r.block_id==='VI-C-B014'?'contextual':'primary')));
