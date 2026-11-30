@@ -200,7 +200,7 @@ const out=process.env.CLAUSE_QA_DIR||'/tmp';
  await check('[data-manual-clause]');
  await p.locator('[data-manual-clause]').first().click();await check('.manual-read');
  assert.match(await p.locator('.manual-read').innerText(),/Material/);
- assert.match(await p.locator('.manual-read').innerText(),/Destination \/ region/);
+ assert.match(await p.locator('.manual-reading-detail .analysis-dimension').filter({has:p.getByRole('heading',{name:'Represented beneficiary',exact:true})}).innerText(),/Destination \/ region/);
  await p.locator('[data-language-view="table"]').click();await check('.lm-table-view');
  await check('.comparison-table');
  assert.equal(await p.locator('.comparison-table').count(),1);
