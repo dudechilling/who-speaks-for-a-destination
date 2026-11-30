@@ -28,12 +28,10 @@
  }
  // Scope rules identify exact source blocks without changing text or clause IDs.
  const VI_2026_SOURCE_HASH='a2851a28abcc7748f887c04ed8d4fca904ce4221fba65cf23ccb0065550635dc';
- const contextualScopeNote='Contextual discourse: site-wide 4VI land acknowledgement; excluded from comparative About-page clause analysis. Original source and any earlier annotations retained.';
  function sourceScope(source,block){
   return (source?.id||source?.source_id)==='VI-C'&&source.source_text_sha256===VI_2026_SOURCE_HASH&&
    (block?.id||block?.block_id)==='VI-C-B014'?'contextual':'primary';
  }
- function appendNote(value,note){const s=String(value||'');return s.includes(note)?s:s?s+'; '+note:note;}
  const human=s=>String(s||'').replace(/_/g,' ').replace(/^./,x=>x.toUpperCase());
  function participantSummary(v){
   if(!v)return '';
@@ -64,20 +62,22 @@
    const records=[],groups=[],matches=codes.filter(c=>c.source_id===source.source_id);
    const contextIds=new Set(blocks.filter(b=>sourceScope(source,b)==='contextual').map(b=>b.block_id));
    const eligibleMatches=matches.filter(c=>!contextIds.has(c.block_id));
-   if(contextIds.size)source.excluded_sections=appendNote(source.excluded_sections,contextualScopeNote);
    for(const b of blocks){
     assert(b.block_id&&b.source_id===source.source_id&&!blockIds.has(b.block_id),'Invalid source block '+b.block_id);blockIds.add(b.block_id);
-    const note=contextIds.has(b.block_id)?appendNote(b.source_review_note,contextualScopeNote):b.source_review_note;
-    records.push({...b,source_review_note:note,record_type:b.block_kind,text:b.original_text,source_url:source.source_url,participant_summary:participantSummary(b.participants)});
+    const scope=contextIds.has(b.block_id)?'contextual':'primary';
+    records.push({...b,analysis_scope:scope,record_type:b.block_kind,text:b.original_text,source_url:source.source_url,participant_summary:participantSummary(b.participants)});
     groups.push({hpt:Math.min(180,Math.max(30,15*Math.ceil(String(b.original_text).length/72)))});
     for(const c of matches.filter(c=>c.block_id===b.block_id)){
-     records.push({...c,record_type:'clause',source_order:b.source_order,text:c.clause_text,source_url:source.source_url,participant_summary:participantSummary(c.participants)});
+     records.push({...c,analysis_scope:scope,record_type:'clause',source_order:b.source_order,text:c.clause_text,source_url:source.source_url,participant_summary:participantSummary(c.participants)});
      groups.push({hpt:Math.min(120,Math.max(30,15*Math.ceil(String(c.clause_text).length/72))),level:1});
     }
    }
-   const sheet=makeSheet(X,columns,records);
+   // Derived scope is visible in exports but never changes original source metadata
+   // or annotation records. Old exports remain importable; scope is recomputed.
+   const outputColumns=[...columns.slice(0,18),'analysis_scope',...columns.slice(18)];
+   const sheet=makeSheet(X,outputColumns,records);
    const widths=[14,12,86,20,20,25,60,18,37,37,23,22,24,24,48,65,28,48];
-   sheet['!cols']=columns.map((_,i)=>i<widths.length?{wch:widths[i]}:{wch:24,hidden:true,level:1});
+   sheet['!cols']=outputColumns.map((_,i)=>i<widths.length?{wch:widths[i]}:i===widths.length?{wch:23}:{wch:24,hidden:true,level:1});
    sheet['!rows']=[{hpt:28},...groups];sheet['!outline']={above:true,left:true};
    sheet['!autofilter']={ref:sheet['!ref']};
    records.forEach((r,i)=>{if(/^https?:\/\//.test(r.source_url)){const cell=sheet[X.utils.encode_cell({r:i+1,c:3})];if(cell)cell.l={Target:r.source_url,Tooltip:'Open source capture'};}});

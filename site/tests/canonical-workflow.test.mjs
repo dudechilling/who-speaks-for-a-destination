@@ -55,6 +55,13 @@ test('Source-by-source workbook preserves source blocks and reviewed clause anno
  const rebuilt=c.LanguageWorkbook.pack(c.XLSX,wb,fs.readFileSync(new URL('../content/home/codebook.md',import.meta.url),'utf8'));
  const newCode=c.XLSX.utils.sheet_to_json(rebuilt.Sheets.Codebook).find(r=>r.code==='destination_region');
  assert.equal(newCode.label,'Destination / region');assert.equal(newCode.section,'Beneficiaries and social groups');
+ const contextualRows=c.XLSX.utils.sheet_to_json(rebuilt.Sheets['Vancouver Island 2026'],{defval:''});
+ assert.ok(contextualRows.some(r=>r.block_id==='VI-C-B014'&&r.record_type!=='clause'));
+ assert.ok(contextualRows.every(r=>r.analysis_scope===(r.block_id==='VI-C-B014'?'contextual':'primary')));
+ const derivedIndex=c.XLSX.utils.sheet_to_json(rebuilt.Sheets.Index,{range:1,defval:''}).find(r=>r.source_id==='VI-C');
+ const eligible=contextualRows.filter(r=>r.record_type==='clause'&&r.analysis_scope==='primary');
+ assert.equal(derivedIndex.candidate_clauses,eligible.length);
+ assert.equal(derivedIndex.coded_clauses,eligible.filter(r=>r.coding_review_status==='coded'&&r.boundary_review_status!=='rejected'&&['human_original','human_accepted','human_edited'].includes(r.coding_provenance)).length);
  const round=c.LanguageWorkbook.unpack(c.XLSX,c.XLSX.read(c.XLSX.write(rebuilt,{type:'buffer',bookType:'xlsx',compression:true}),{type:'buffer'}));
  for(const name of wb.SheetNames){
   const values=s=>JSON.stringify(c.XLSX.utils.sheet_to_json(s,{header:1,defval:'',blankrows:true}));
