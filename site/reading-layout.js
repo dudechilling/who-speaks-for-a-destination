@@ -92,9 +92,12 @@ const VI_2026_PRESENTATION = Object.freeze({
   'VI-C-B010': [[4,'Ongoing Community Stewardship']],
   'VI-C-B011': [[3,'Destination Services'],[4,'Destination Stewardship']],
   'VI-C-B012': [[4,'Destination Development']],
-  'VI-C-B013': [[4,'Destination Marketing']],
-  'VI-C-B014': [[3,'Land acknowledgement (site footer; editorial label)']]
+  'VI-C-B013': [[4,'Destination Marketing']]
 });
+function readingSourceScope(item){
+  const doc=state.language?.docs.find(d=>d.id===item?.source);
+  return window.LanguageWorkbook?.sourceScope(doc,item)||'primary';
+}
 function readingCaptureContext(item, rows, reviewMode) {
   if(reviewMode || !item.source_only || item.source!=='VI-C')return '';
   const doc=state.language?.docs.find(d=>d.id==='VI-C');
@@ -156,6 +159,12 @@ function readingHighlightRows(rows, selectedId, reviewMode) {
     }
     const captureContext=readingCaptureContext(item,rows,reviewMode);
     if(captureContext){close();html+=captureContext;}
+    if(!reviewMode&&item.source_only&&readingSourceScope(item)==='contextual'){
+      close();
+      const retained=window.ClauseCoding?.scopeAnnotationCount(item)||0;
+      html+='<details class="reading-source-other reading-contextual"><summary>Land acknowledgement (4VI site footer) · contextual discourse</summary><p>'+esc(content)+'</p><p class="micro">Retained separately from the 4TVI About-page narrative; excluded from comparative clause analysis.'+(retained?' '+retained+' earlier annotation'+(retained===1?' remains':'s remain')+' preserved in the workbook.':'')+'</p></details>';
+      continue;
+    }
     // Source-checked display headings do not add or change coded clauses.
     const display=window.SourceStructure?.[src];
     for(const heading of display?.before?.[reviewMode?item.row_id:item.id]||[]) {

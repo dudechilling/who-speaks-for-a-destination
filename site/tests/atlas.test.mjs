@@ -35,3 +35,14 @@ test('the render loop selects all dock links and sets the active route correctly
   assert.match(app,/setAttribute\('aria-current','page'\)/);
   assert.doesNotMatch(app,/(?<!\$)\$\('#dock a'\)\.forEach/);
 });
+
+test('2026 contextual scope applies only to the fingerprinted 4VI footer, not the primary corpus',()=>{
+ const b=fs.readFileSync(new URL('../data/language.xlsx',import.meta.url));
+ const x=parseLanguage(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'canonical.xlsx');
+ const d=x.docs.find(d=>d.id==='VI-C'),footer=x.clauses.find(r=>r.id==='VI-C-B014');
+ assert.ok(d&&footer);assert.match(footer.text,/territor|traditional|land|Indigenous/i);
+ const scope=ctx.window.LanguageWorkbook.sourceScope;
+ assert.equal(scope(d,footer),'contextual');
+ assert.equal(scope({...d,source_text_sha256:'changed'},footer),'primary');
+ assert.ok(x.clauses.filter(r=>r.source==='VI-C'&&r.id!==footer.id).every(r=>scope(d,r)==='primary'));
+});

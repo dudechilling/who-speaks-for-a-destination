@@ -83,9 +83,14 @@ function persist(r,id=r?.clause_id){
 }
 const excluded=r=>r.boundary_review_status==='rejected';
 const suggested=r=>r.coding_review_status==='suggested';
-const coded=r=>!excluded(r)&&r.coding_review_status==='coded'&&['human_original','human_accepted','human_edited'].includes(r.coding_provenance);
+const primary=b=>!!b&&readingSourceScope(b)==='primary';
+const eligible=r=>primary(blockFor(r));
+const reviewedCode=r=>!excluded(r)&&r.coding_review_status==='coded'&&['human_original','human_accepted','human_edited'].includes(r.coding_provenance);
+const coded=r=>eligible(r)&&reviewedCode(r);
+const sourceRecords=id=>all().filter(r=>r.source_id===id&&eligible(r));
+const scopeAnnotationCount=b=>all().filter(r=>r.source_id===b.source&&r.block_id===b.id&&reviewedCode(r)).length;
 const activeSource=()=>readingRecords(state.region,state.year).sources[0]?.id;
-const records=()=>all().filter(r=>r.source_id===activeSource()&&!excluded(r)).sort((a,b)=>(blockFor(a)?.source_order||0)-(blockFor(b)?.source_order||0)||a.start_offset-b.start_offset);
+const records=()=>sourceRecords(activeSource()).filter(r=>!excluded(r)).sort((a,b)=>(blockFor(a)?.source_order||0)-(blockFor(b)?.source_order||0)||a.start_offset-b.start_offset);
 const own=(o,k)=>Object.hasOwn(o,k);
 function sourceFingerprint(id,rs){
  // Bind confirmation to source text, ordering and the actual reviewed records.
@@ -99,7 +104,7 @@ function sourceFingerprint(id,rs){
  return hash(JSON.stringify(['codebook-v0.9',blocks,annotations]));
 }
 function pageProgress(id){
- const w=ensure(),rs=all().filter(r=>r.source_id===id),done=rs.filter(coded).length,rejected=rs.filter(excluded).length,pending=rs.length-done-rejected;
+ const w=ensure(),rs=sourceRecords(id),done=rs.filter(coded).length,rejected=rs.filter(excluded).length,pending=rs.length-done-rejected;
  const mark=own(w.completionChanges,id)?w.completionChanges[id]:w.importedCompletion[id];
  const complete=!!mark&&rs.length>0&&pending===0&&!w.invalid.length&&mark.signature===sourceFingerprint(id,rs);
  return {id,done,rejected,pending,total:rs.length,complete,mark:complete?mark:null,status:complete?'complete':rs.some(r=>!suggested(r)||excluded(r))?'progress':'pending',canComplete:rs.length>0&&pending===0&&!w.invalid.length};
@@ -152,7 +157,7 @@ function setPageCompletion(){
  else {
   if(!progress.canComplete){status('Review or exclude every remaining proposed boundary before confirming completion.');return;}
   if(!confirm('Confirm you have reviewed the complete source document, including text outside the proposed clauses, and resolved all eligible clauses?'))return;
-  w.completionChanges[id]={at:new Date().toISOString(),signature:sourceFingerprint(id,all().filter(r=>r.source_id===id))};
+  w.completionChanges[id]={at:new Date().toISOString(),signature:sourceFingerprint(id,sourceRecords(id))};
   notice='Page completion confirmed locally. Export the workbook to retain it.';
  }
  store(w);refresh(true);
@@ -164,11 +169,12 @@ function exportStarted(){
 }
 const current=()=>records().find(r=>r.clause_id===selected&&(enabled||coded(r)));
 function rangeFor(b,a,z){
+ if(!primary(b))return null;
  const t=txt(b);while(a<z&&/\s/.test(t[a]))a++;while(z>a&&/\s/.test(t[z-1]))z--;
  return a<z?{source_id:b.source,block_id:b.id,start_offset:a,end_offset:z,clause_text:t.slice(a,z),block_fingerprint:hash(t)}:null;
 }
 function makeClause(){
- if(!candidate||!valid(candidate,blockFor(candidate)))return;
+ if(!candidate||!eligible(candidate)||!valid(candidate,blockFor(candidate)))return;
  const r=all().find(r=>!excluded(r)&&r.block_id===candidate.block_id&&r.source_id===candidate.source_id&&r.start_offset===candidate.start_offset&&r.end_offset===candidate.end_offset);
  if(r)selected=r.clause_id;else{
   const fresh={...candidate,clause_id:candidate.block_id+':'+candidate.start_offset+':'+candidate.end_offset,process_type:'',process:'',process_start:null,process_end:null,participants:[],voice:'',institutional_priority:[],represented_beneficiary:[],coding_provenance:'',coding_review_status:'draft',coding_review_note:'',boundary_provenance:'human_original',boundary_review_status:'selected'};
@@ -216,6 +222,7 @@ function grammaticalSpans(r){
  return spans;
 }
 function blockMarkup(b,visible){
+ if(!primary(b))return esc(visible);
  const t=txt(b),start=t.indexOf(visible);if(start<0)return esc(visible);
  const end=start+visible.length,rs=all().filter(r=>r.block_id===b.id&&r.source_id===b.source&&!excluded(r)&&(enabled||coded(r)));
  const limit=x=>Math.max(start,Math.min(end,x));
@@ -417,6 +424,81 @@ function updateCodingGuide(el){
  const ctx=guideContext(el);
  if(ctx)renderGuideContext(ctx);
 }
+
+// Fictional teaching examples, not annotations of the research corpus.
+// Participants use the exact source words, except explicitly marked recoverable/omitted roles.
+const GUIDE_EXAMPLES=[
+ ['material','We attract visitors to the region.','attract','active',[['actor','We','rdmo'],['goal','visitors']],'destination_marketing','not_expressed','The region is a destination of movement; neither residents nor the place is necessarily represented as benefiting.'],
+ ['material','Tourism revenue supports local jobs.','supports','active',[['actor','Tourism revenue','non_social'],['goal','local jobs']],'economic_development','not_expressed','Revenue is a Non-social Actor; do not substitute businesses or government.'],
+ ['material','We train tourism operators.','train','active',[['actor','We','rdmo'],['goal','tourism operators']],'industry_development','tourism_industry','The training is directed to the operators.'],
+ ['material','We give members grants.','give','active',[['actor','We','rdmo'],['recipient','members'],['goal','grants']],'resource_acquisition_management','members','Membership, not industry identity, is the stated relationship.'],
+ ['material','We prepare marketing materials for operators.','prepare','active',[['actor','We','rdmo'],['goal','marketing materials'],['client','operators']],'industry_development','tourism_industry','The Client is the group for whom the materials are prepared.'],
+ ['material','We conduct a tourism survey.','conduct','active',[['actor','We','rdmo'],['scope','a tourism survey']],'not_expressed','not_expressed','The survey specifies the action; its intended objective is not stated.'],
+ ['material','We improve residents’ quality of life.','improve','active',[['actor','We','rdmo'],['goal','residents’ quality of life']],'community_development','residents_communities','The benefit is explicit.'],
+ ['material','We restore wildlife habitat.','restore','active',[['actor','We','rdmo'],['goal','wildlife habitat']],'environmental_stewardship','natural_environment_wildlife','The habitat is a Goal and its protection expresses an environmental benefit.'],
+ ['material','We support Indigenous-led tourism enterprises.','support','active',[['actor','We','rdmo'],['goal','Indigenous-led tourism enterprises']],'indigenous_tourism','tourism_industry','The stated beneficiaries are enterprises; this alone does not establish a benefit for all Indigenous peoples.'],
+ ['material','We support First Nations’ authority over tourism protocols.','support','active',[['actor','We','rdmo'],['goal','First Nations’ authority over tourism protocols']],'indigenous_self_determination_reconciliation','indigenous_peoples_nations','Authority and protocols distinguish this from enterprise support.'],
+ ['material','We work with local tourism associations.','work','active',[['actor','We','rdmo']],'coordination_partnerships','not_expressed','With local tourism associations describes accompaniment; partnership does not establish a beneficiary.'],
+ ['verbal','We announce our annual decisions publicly.','announce','active',[['sayer','We'],['verbiage','our annual decisions']],'organizational_governance_accountability','not_expressed','Public reporting expresses transparency.'],
+ ['material','We administer regional programs.','administer','active',[['actor','We','rdmo'],['goal','regional programs']],'organizational_development_administration','not_expressed','Administration is explicitly expressed; ownership alone would not identify a beneficiary.'],
+ ['material','We uphold stewardship values.','uphold','active',[['actor','We','rdmo'],['goal','stewardship values']],'general_stewardship','not_expressed','No specific environmental or community objective is identified.'],
+ ['material','We reduce barriers for low-income residents.','reduce','active',[['actor','We','rdmo'],['goal','barriers'],['client','low-income residents']],'social_equity_inclusion','residents_communities','The clause identifies barriers and the group affected.'],
+ ['material','We provide municipalities with tourism data.','provide','active',[['actor','We','rdmo'],['recipient','municipalities'],['goal','tourism data']],'not_expressed','government','A service is directed to a public-sector group; its ultimate purpose is not stated.'],
+ ['material','Our campaign strengthens the destination brand.','strengthens','active',[['actor','Our campaign','non_social'],['goal','the destination brand']],'destination_marketing','destination_region','The destination brand is explicitly improved; this does not establish benefit to residents.'],
+ ['material','The program strengthens our association.','strengthens','active',[['actor','The program','non_social'],['goal','our association']],'organizational_development_administration','rdmo','The program acts grammatically; the organization is the represented beneficiary.'],
+ ['material','We provide travel advice to visitors.','provide','active',[['actor','We','rdmo'],['goal','travel advice'],['recipient','visitors']],'not_expressed','visitors_travellers','The recipients are explicit; do not infer a broader priority.'],
+ ['material','We conserve natural resources for future generations.','conserve','active',[['actor','We','rdmo'],['goal','natural resources'],['client','future generations']],'environmental_stewardship','current_future_generations;natural_environment_wildlife','Both the protection of resources and the intergenerational purpose are explicit.'],
+ ['mental','We value community partnerships.','value','active',[['senser','We'],['phenomenon','community partnerships']],'coordination_partnerships','not_expressed','The clause represents an attitude toward partnerships, not an accomplished collaboration.'],
+ ['relational','We are one of three associations.','are','not_applicable',[['carrier','We'],['attribute','one of three associations']],'not_expressed','not_expressed','Keep the meaningful quantifier in the Attribute.'],
+ ['relational','Our mission is destination promotion.','is','not_applicable',[['token','Our mission'],['value','destination promotion']],'destination_marketing','not_expressed','The identifying Value supplies the mission’s content.'],
+ ['relational','Our association has 200 members.','has','not_applicable',[['possessor','Our association'],['possessed','200 members']],'not_expressed','not_expressed','Membership alone does not express a benefit.'],
+ ['verbal','We inform members about changes.','inform','active',[['sayer','We'],['receiver','members']],'not_expressed','members','The topic is about changes; members receive the information.'],
+ ['verbal','We thank local tourism operators.','thank','active',[['sayer','We'],['target','local tourism operators']],'not_expressed','not_expressed','Recognition is not necessarily a benefit or service.'],
+ ['behavioural','Visitors breathe a sigh of relief.','breathe','active',[['behaver','Visitors'],['behaviour','a sigh of relief']],'not_expressed','not_expressed','An observable response, not a routine institutional activity.'],
+ ['existential','There are five visitor centres in the region.','are','not_applicable',[['existent','five visitor centres']],'not_expressed','not_expressed','There is not a participant; in the region is a circumstance.'],
+ ['material','We preserve historic artifacts.','preserve','active',[['actor','We','rdmo'],['goal','historic artifacts']],'other','not_expressed','Evidence note: heritage preservation is not covered by the defined priorities in this example.'],
+ ['material','Our campaign supports local charities.','supports','active',[['actor','Our campaign','non_social'],['goal','local charities']],'unclear','other','Evidence note: the recipient is charities, not an established beneficiary category; the nature of support is unspecified.'],
+ ['material','We support stakeholders.','support','active',[['actor','We','rdmo'],['goal','stakeholders']],'unclear','unclear','Support is expressed, but the objective and identity of the supported group are unspecified.'],
+ ['material','Tourism operators are trained.','are trained','passive',[['goal','Tourism operators'],['actor','omitted — identity unknown','']],'industry_development','tourism_industry','The Actor is omitted; do not infer the RDMO from the topic alone.'],
+ ['material','to train operators','to train','active',[['actor','implicit — We (RDMO)','rdmo'],['goal','operators']],'industry_development','tourism_industry','Context: “We intend to train operators.” The non-finite process is separate from intend; the Actor is recoverable from its immediate context.'],
+ ['material','We appoint Lee chair.','appoint','active',[['actor','We','rdmo'],['goal','Lee'],['other_role','chair']],'organizational_governance_accountability','not_expressed','Review case: chair is a resultative role complement, not another Goal. Other requires an explanatory evidence note.'],
+ ['material','We support development.','support','active',[['actor','We','rdmo'],['unclear_role','development']],'unclear','not_expressed','Review case: inspect surrounding wording before resolving Goal versus Scope or the kind of development.'],
+ ['unclear','We see opportunities.','see','active',[['unclear_role','We'],['unclear_role','opportunities']],'unclear','not_expressed','Review case: determine whether see denotes perception or recognition in context before finalizing roles.'],
+ ['unclear','Our work is supported.','is supported','unclear',[['unclear_role','Our work']],'unclear','unclear','Review case: context may distinguish a passive action from a description of support; do not guess the agent.'],
+ ['material','Members develop services for visitors.','develop','active',[['actor','Members','members'],['goal','services'],['client','visitors']],'not_expressed','visitors_travellers','The Actor is identified through membership.'],
+ ['material','Residents restore local trails.','restore','active',[['actor','Residents','residents_communities'],['goal','local trails']],'unclear','not_expressed','The actor is residents; the purpose of trail restoration is not stated.'],
+ ['material','Visitors fund wildlife conservation.','fund','active',[['actor','Visitors','visitors_travellers'],['goal','wildlife conservation']],'resource_acquisition_management;environmental_stewardship','natural_environment_wildlife','Visitors act; wildlife is the explicitly protected beneficiary.'],
+ ['material','First Nations set their own tourism protocols.','set','active',[['actor','First Nations','indigenous_peoples_nations'],['goal','their own tourism protocols']],'indigenous_self_determination_reconciliation','indigenous_peoples_nations','The wording establishes control over their own protocols.'],
+ ['material','Municipalities allocate tourism funding.','allocate','active',[['actor','Municipalities','government'],['goal','tourism funding']],'resource_acquisition_management','not_expressed','The funding authority is the Actor, not automatically a beneficiary.'],
+ ['material','Tourism operators create visitor services.','create','active',[['actor','Tourism operators','tourism_industry'],['goal','visitor services']],'not_expressed','visitors_travellers','The service is directed to visitors.'],
+ ['material','Future generations will shape tourism policy.','will shape','active',[['actor','Future generations','current_future_generations'],['goal','tourism policy']],'organizational_governance_accountability','not_expressed','Fictional future-oriented statement; agency is not itself a benefit.'],
+ ['material','A local charity organizes a fundraising event.','organizes','active',[['actor','A local charity','other'],['goal','a fundraising event']],'resource_acquisition_management','not_expressed','Evidence note: the Actor is a charity, outside the specified social groups.']
+];
+function workedExamples(ctx){
+ const key=ctx?.key,field=ctx?.field;
+ const has=(value)=>String(value).split(';').includes(key);
+ const matches=GUIDE_EXAMPLES.filter(([type,clause,process,voice,parts,priority,beneficiary,note])=>{
+  if(field==='process_type')return !key||type===key;
+  if(field==='voice')return !key||voice===key;
+  if(field==='participants')return !key||parts.some(p=>p[0]===key);
+  if(field==='actor_group')return parts.some(p=>p[0]==='actor'&&p[2]&&(!key||p[2]===key));
+  if(field==='institutional_priority')return !key||has(priority);
+  if(field==='represented_beneficiary')return !key||has(beneficiary);
+  if(field==='presence'||field==='boundary')return note.startsWith('Context:')||parts.some(p=>/^(implicit|omitted)/.test(p[1]));
+  if(field==='note')return /^(Evidence note|Review case|Context):/.test(note);
+  return true;
+ });
+ const list=(section,values)=>String(values).split(';').map(v=>label(section,v)).join('; ');
+ if(!matches.length)return '';
+ return '<section class="guide-worked-examples"><h4>Worked examples</h4><p>Fictional practice clauses; not corpus evidence. “We” refers to an RDMO in these examples.</p>'+matches.map(([type,clause,process,voice,parts,priority,beneficiary,note],i)=>
+  '<details class="guide-worked-example"'+(i===0?' open':'')+'><summary>'+esc('“'+clause+'”')+'</summary><dl>'+
+  '<dt>Process type</dt><dd>'+esc(label('Process types',type))+'</dd>'+
+  '<dt>Process</dt><dd>'+esc(process)+'</dd>'+
+  '<dt>Participants</dt><dd>'+parts.map(([role,words,group])=>'<div>'+esc(label('Participant roles',role)+': '+words+(group?' ('+label('Beneficiaries and social groups',group)+')':''))+'</div>').join('')+'</dd>'+
+  '<dt>Voice</dt><dd>'+esc(label('Voice',voice))+'</dd>'+
+  '<dt>Institutional priority</dt><dd>'+esc(list('Institutional priorities',priority))+'</dd>'+
+  '<dt>Represented beneficiary</dt><dd>'+esc(list('Beneficiaries and social groups',beneficiary))+'</dd></dl><p>'+esc(note)+'</p></details>').join('')+'</section>';
+}
 function guideDetails(ctx){
  const info=guideInfo(ctx);
  const item=(title,body)=>'<div class="guide-example"><b>'+esc(title)+'</b><span>'+esc(body)+'</span></div>';
@@ -429,7 +511,7 @@ function guideDetails(ctx){
  }else if(!info.definition&&ctx.field){
   const def=entry('Coding fields',ctx.field)?.tip;if(def)out+=item('Codebook',def);
  }
- return out;
+ return out+workedExamples(ctx);
 }
 let guidePopup=null,guideTrigger=null;
 function closeCodingHelp(restore=false){
@@ -674,15 +756,15 @@ const reviewTypes=[
  ['human_original','Human original','#477e64'],
  ['human_accepted','Human accepted','#7285ad'],
  ['human_edited','Human edited','#aa793c'],
- ['rejected','Rejected boundary','#b77568'],
- ['pending','Pending review','#b3bdab']
+ ['machine_proposed','Machine proposed','#8e9b8a']
 ];
 function reviewStack(rs){
- if(!rs.length)return '';
  const m=Object.fromEntries(reviewTypes.map(([id])=>[id,0]));
- for(const r of rs){if(excluded(r))m.rejected++;else if(coded(r))m[r.coding_provenance]++;else m.pending++;}
+ for(const r of rs){if(coded(r))m[r.coding_provenance]++;else if(eligible(r)&&!excluded(r)&&r.coding_provenance==='machine_proposed')m.machine_proposed++;}
+ const total=Object.values(m).reduce((a,b)=>a+b,0);
+ if(!total)return '';
  const summary=reviewTypes.map(([id,label])=>label+': '+m[id]).join('; ');
- return '<div class="comparison-provenance"><div class="review-stack" role="img" aria-label="'+esc(summary)+'" title="'+esc(summary)+'">'+reviewTypes.filter(([id])=>m[id]).map(([id,label,color])=>'<span style="width:'+100*m[id]/rs.length+'%;background:'+color+'" title="'+esc(label+': '+m[id])+'"></span>').join('')+'</div><small class="review-counts">'+reviewTypes.filter(([id])=>m[id]).map(([id,label,color])=>'<span title="'+esc(label)+'" aria-label="'+esc(label+': '+m[id])+'"><i style="background:'+color+'" aria-hidden="true"></i>'+m[id]+'</span>').join('')+'</small></div>';
+ return '<div class="comparison-provenance"><div class="review-stack" role="img" aria-label="'+esc(summary)+'" title="'+esc(summary)+'">'+reviewTypes.filter(([id])=>m[id]).map(([id,label,color])=>'<span style="width:'+100*m[id]/total+'%;background:'+color+'" title="'+esc(label+': '+m[id])+'"></span>').join('')+'</div><small class="review-counts">'+reviewTypes.filter(([id])=>m[id]).map(([id,label,color])=>'<span title="'+esc(label)+'" aria-label="'+esc(label+': '+m[id])+'"><i style="background:'+color+'" aria-hidden="true"></i>'+m[id]+'</span>').join('')+'</small></div>';
 }
 function tables(){
  const model=comparisonData(),{years,byYear,reviewByYear}=model,sort=comparisonSort.get(state.region)||'codebook';
@@ -703,46 +785,72 @@ function tables(){
    }).join('')+'</tr>').join('')+'</tbody>';
  }
  if(!body)body='<tbody><tr><td colspan="'+(years.length+1)+'" class="comparison-empty">Not coded yet. Reviewed clauses will appear here.</td></tr></tbody>';
- const legend='<div class="review-legend"><b>Coding and boundary review</b>'+reviewTypes.map(([id,label,color])=>'<span><i style="background:'+color+'" aria-hidden="true"></i>'+esc(label)+'</span>').join('')+'</div>';
- return legend+'<div class="lm-table-scroll comparison-scroll" tabindex="0" role="region" aria-label="Language comparison, scroll to see all categories and years"><table class="lm-table lm-table--regional comparison-table" style="--comparison-min:'+Math.max(340,210+years.length*112)+'px"><caption class="comparison-sr">Counts and share of reviewed clauses by capture year</caption>'+cols+head+body+'</table></div><p class="comparison-note comparison-key comparison-footnote">Share of reviewed clauses · count / reviewed · bars use the same 0–100% scale. Categories may overlap. Rejected boundaries and pending records are excluded from clause percentages.</p>';
+ const legend='<div class="review-legend"><b>Coding provenance</b>'+reviewTypes.map(([id,label,color])=>'<span><i style="background:'+color+'" aria-hidden="true"></i>'+esc(label)+'</span>').join('')+'</div>';
+ return legend+'<div class="lm-table-scroll comparison-scroll" tabindex="0" role="region" aria-label="Language comparison, scroll to see all categories and years"><table class="lm-table lm-table--regional comparison-table" style="--comparison-min:'+Math.max(340,210+years.length*112)+'px"><caption class="comparison-sr">Counts and share of reviewed clauses by capture year</caption>'+cols+head+body+'</table></div><p class="comparison-note comparison-key comparison-footnote">Share of reviewed clauses · count / reviewed · bars use the same 0–100% scale. Categories may overlap. Percentages use reviewed clauses only; the provenance bar represents annotation origin.</p>';
+}
+function trendGroup(model,k,section){
+ const totals=counts(model.rs,k);
+ return Object.values(catalog[section]||{}).filter(e=>e.id!=='not_expressed'&&totals[e.id]>0);
 }
 function trends(){
- const model=comparisonData(),{years,byYear}=model;
+ const model=comparisonData(),{years:captures,byYear}=model;
  const dimension=dimensions.find(d=>d[0]===trendDimension)||dimensions[0], [k,title,section]=dimension;
- const {group,annual}=comparisonGroup(model,k,section),observed=years.filter(y=>byYear.get(y).length);
- const key=state.region+'|'+k,available=new Set(group.map(e=>e.id));
- const ranked=group.slice().sort((a,b)=>Math.max(0,...observed.map(y=>(annual.get(y)[b.id]||0)/byYear.get(y).length))-Math.max(0,...observed.map(y=>(annual.get(y)[a.id]||0)/byYear.get(y).length))||a.label.localeCompare(b.label));
- const chosen=trendSelections.has(key)?new Set([...trendSelections.get(key)].filter(v=>available.has(v))):new Set(ranked.filter(e=>e.id!=='not_expressed'&&e.id!=='unclear').slice(0,5).map(e=>e.id));
- if(!trendSelections.has(key)&&!chosen.size&&ranked.length)chosen.add(ranked[0].id);
- trendSelections.set(key,chosen);
- const controls='<div class="trend-controls"><label>Measure <select data-trend-dimension>'+dimensions.map(([v,l])=>'<option value="'+esc(v)+'"'+(v===k?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label><button type="button" data-trend-select="all">All series</button><button type="button" data-trend-select="none">Clear</button></div>';
- if(!observed.length)return controls+'<p class="lm-empty">No reviewed clauses for this region yet.</p>';
- const minGap=Math.min(...years.slice(1).map((y,i)=>y-years[i]));
- const w=Math.max(760,years.length>1?112+76*(years.at(-1)-years[0])/minGap:0),h=350,left=57,right=w-55,top=22,bottom=300;
- const min=years[0],max=years.at(-1),x=y=>min===max?(left+right)/2:left+(right-left)*(y-min)/(max-min),y=p=>bottom-(bottom-top)*p/100;
+ const group=trendGroup(model,k,section),{annual}=comparisonGroup(model,k,section),observed=captures.filter(y=>byYear.get(y).length);
+ const key=state.region+'|'+k,hidden=trendSelections.get(key)||new Set();
+ const series=group.filter(e=>!hidden.has(e.id));
+ const controls='<div class="trend-controls"><div class="trend-measures" role="group" aria-label="Trend measure">'+dimensions.map(([v,l,,short])=>'<button type="button" data-trend-dimension="'+esc(v)+'" aria-pressed="'+(v===k)+'" title="'+esc(l)+'">'+esc(short||l)+'</button>').join('')+'</div><div class="trend-series-controls"><button type="button" data-trend-select="all">All series</button><button type="button" data-trend-select="none">Clear</button></div></div>';
+ // The same observed corpus span is used across regions; missing years are never zeros.
+ const corpusYears=data.docs.map(d=>d.year).filter(Number.isInteger);
+ if(!corpusYears.length)return controls+'<p class="lm-empty">No dated captures are available.</p>';
+ const min=Math.min(...corpusYears),max=Math.max(...corpusYears);
+ const years=Array.from({length:max-min+1},(_,i)=>min+i);
+ const w=Math.max(760,100+54*years.length),h=372,left=52,right=w-38,top=20,bottom=302;
+ const x=yr=>min===max?(left+right)/2:left+(right-left)*(yr-min)/(max-min),y=p=>bottom-(bottom-top)*p/100;
  const dash=['','8 3','3 3','10 3 2 3','2 3','12 4','5 2 1 2'];
- const series=group.filter(e=>chosen.has(e.id));
- let svg='<svg class="trend-svg" style="--trend-min:'+Math.max(0,w-150)+'px" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+esc(title+' as a percentage of reviewed clauses by capture year. See the Tables view for exact values.')+'"><title>'+esc(title)+'</title>';
+ let svg='<svg class="trend-svg" style="--trend-min:'+w+'px" viewBox="0 0 '+w+' '+h+'" role="group" aria-label="'+esc(title+' as a percentage of reviewed clauses by year. Focus or hover a point for its clause count.')+'"><title>'+esc(title)+'</title>';
  for(const p of [0,25,50,75,100])svg+='<path class="trend-grid" d="M'+left+' '+y(p)+'H'+right+'"/><text class="trend-axis" x="'+(left-10)+'" y="'+(y(p)+4)+'" text-anchor="end">'+p+'%</text>';
- // All capture years have ticks; uncoded years never contribute a value.
- years.forEach((yr,i)=>{
-  const xx=x(yr),n=byYear.get(yr).length;
+ years.forEach(yr=>{
+  const xx=x(yr),captured=byYear.has(yr),n=byYear.get(yr)?.length||0;
+  const status=n?n+' reviewed':captured?'Not coded':'Not captured';
   svg+='<path class="trend-tick" d="M'+xx+' '+bottom+'v5"/>';
-  svg+='<text class="trend-axis" x="'+xx+'" y="'+(bottom+19)+'" text-anchor="middle">'+yr+'</text><text class="trend-sample" x="'+xx+'" y="'+(bottom+34)+'" text-anchor="middle">'+(n?n+' reviewed':'Not coded')+'</text>';
-  if(!n)svg+='<path class="trend-missing-line" d="M'+xx+' '+top+'V'+bottom+'"><title>'+yr+': not coded</title></path>';
+  svg+='<text class="trend-axis" x="'+xx+'" y="'+(bottom+19)+'" text-anchor="middle">'+yr+'</text><text class="trend-sample" data-trend-year="'+yr+'" data-capture-status="'+(n?'reviewed':captured?'uncoded':'uncaptured')+'" x="'+xx+'" y="'+(bottom+34)+'" text-anchor="middle"><title>'+yr+': '+status+'</title>'+(n?n+'<tspan x="'+xx+'" dy="11">reviewed</tspan>':'Not<tspan x="'+xx+'" dy="11">'+(captured?'coded':'captured')+'</tspan>')+'</text>';
+  if(!n)svg+='<path class="trend-missing-line" d="M'+xx+' '+top+'V'+bottom+'"'+(!captured?' opacity=".35"':'')+'><title>'+yr+': '+status+'</title></path>';
  });
+ const points=new Map();
  series.forEach((e,i)=>{
   const color=hue(e.id),pattern=dash[i%dash.length],pts=observed.map(yr=>({yr,n:byYear.get(yr).length,count:annual.get(yr)[e.id]||0})).map(p=>({...p,pct:100*p.count/p.n}));
   for(let j=1;j<pts.length;j++){
-   const a=pts[j-1],b=pts[j],gap=years.indexOf(b.yr)-years.indexOf(a.yr)>1;
+   const a=pts[j-1],b=pts[j],gap=b.yr-a.yr>1;
    svg+='<path fill="none" stroke="'+color+'" stroke-width="2.6" stroke-linecap="round"'+(gap||pattern?' stroke-dasharray="'+(gap?'5 7':pattern)+'"':'')+' d="M'+x(a.yr)+' '+y(a.pct)+'L'+x(b.yr)+' '+y(b.pct)+'"/>';
   }
-  pts.forEach(p=>{svg+='<circle cx="'+x(p.yr)+'" cy="'+y(p.pct)+'" r="4.3" fill="'+color+'" stroke="#f5f3e7" stroke-width="1.5"><title>'+esc(e.label+' · '+p.yr+': '+Math.round(p.pct)+'% ('+p.count+'/'+p.n+')')+'</title></circle>';});
+  pts.forEach(p=>{
+   const id=p.yr+'|'+p.pct;let point=points.get(id);
+   if(!point){point={...p,color,labels:[]};points.set(id,point);}
+   point.labels.push(e.label+': '+p.count+'/'+p.n+' reviewed ('+Math.round(p.pct)+'%)');
+  });
  });
+ for(const p of points.values()){
+  const detail=p.yr+'\n'+p.labels.join('\n');
+  svg+='<circle class="trend-point" data-trend-point tabindex="0" role="img" aria-label="'+esc(detail)+'" cx="'+x(p.yr)+'" cy="'+y(p.pct)+'" r="4.8" fill="'+p.color+'" stroke="#f5f3e7" stroke-width="1.5"><title>'+esc(detail)+'</title></circle>';
+ }
  svg+='</svg>';
- const legend='<div class="trend-legend" role="group" aria-label="Visible series">'+group.map(e=>'<label><input type="checkbox" data-trend-series="'+esc(e.id)+'"'+(chosen.has(e.id)?' checked':'')+'><i style="background:'+hue(e.id)+'" aria-hidden="true"></i><span>'+esc(e.label)+'</span></label>').join('')+'</div>';
- return controls+'<p class="comparison-note comparison-key">Percentage of reviewed clauses. Points are observed capture years; dotted links cross uncoded captures and do not estimate missing values. See Tables for counts.</p><div class="trend-layout"><div class="trend-plot" tabindex="0" role="region" aria-label="Scrollable trend chart">'+svg+(!series.length?'<p class="lm-empty">Select series to display.</p>':'')+'</div>'+legend+'</div>';
+ const legend='<div class="trend-legend" role="group" aria-label="Visible series">'+group.map(e=>'<label><input type="checkbox" data-trend-series="'+esc(e.id)+'"'+(!hidden.has(e.id)?' checked':'')+'><i style="background:'+hue(e.id)+'" aria-hidden="true"></i><span>'+esc(e.label)+'</span></label>').join('')+(!group.length?'<p class="lm-empty">No categories coded for this measure yet.</p>':'')+'</div>';
+ const note='<p class="comparison-note comparison-key comparison-footnote trend-footnote">Share of reviewed clauses. Not captured = no source capture in the active corpus; Not coded = a capture without reviewed clauses. Dotted links span missing observations, not estimated values. Hover or focus a dot for exact counts.</p>';
+ return controls+'<div class="trend-layout"><div class="trend-plot" tabindex="0" role="region" aria-label="Scrollable trend chart">'+svg+(!observed.length?'<p class="lm-empty">No reviewed clauses for this region yet.</p>':!series.length&&group.length?'<p class="lm-empty">Select series to display.</p>':'')+'</div>'+legend+'</div>'+note+'<div class="trend-tooltip" role="tooltip" hidden></div>';
 }
+function showTrendPoint(point){
+ const tip=document.querySelector('.trend-tooltip');if(!tip||!point)return;
+ tip.textContent=point.getAttribute('aria-label');tip.hidden=false;
+ const r=point.getBoundingClientRect(),t=tip.getBoundingClientRect();
+ tip.style.left=Math.max(8,Math.min(innerWidth-t.width-8,r.left+r.width/2-t.width/2))+'px';
+ tip.style.top=Math.max(8,r.top>=t.height+12?r.top-t.height-8:Math.min(innerHeight-t.height-8,r.bottom+8))+'px';
+}
+function hideTrendPoint(){const tip=document.querySelector('.trend-tooltip');if(tip)tip.hidden=true;}
+document.addEventListener('pointerover',e=>{const p=e.target.closest?.('[data-trend-point]');if(p)showTrendPoint(p);});
+document.addEventListener('pointerout',e=>{if(e.target.closest?.('[data-trend-point]'))hideTrendPoint();});
+document.addEventListener('focusin',e=>{const p=e.target.closest?.('[data-trend-point]');if(p)showTrendPoint(p);});
+document.addEventListener('focusout',e=>{if(e.target.closest?.('[data-trend-point]'))hideTrendPoint();});
+document.addEventListener('scroll',hideTrendPoint,true);
 function refreshComparison(focusSelector){
  const panel=document.querySelector('.lm-table-view .lm-surface-body');if(!panel)return;
  const scroller=panel.querySelector('.comparison-scroll,.trend-plot'),top=scroller?.scrollTop||0,left=scroller?.scrollLeft||0;
@@ -754,12 +862,10 @@ function refreshComparison(focusSelector){
 }
 document.addEventListener('change',event=>{
  const el=event.target;if(state.route!=='language')return;
- if(el.matches('[data-trend-dimension]')){
-  trendDimension=el.value;refreshComparison('[data-trend-dimension]');
- }else if(el.matches('[data-trend-series]')){
-  const k=state.region+'|'+trendDimension,chosen=trendSelections.get(k)||new Set();
-  if(el.checked)chosen.add(el.dataset.trendSeries);else chosen.delete(el.dataset.trendSeries);
-  trendSelections.set(k,chosen);refreshComparison('[data-trend-series="'+el.dataset.trendSeries+'"]');
+ if(el.matches('[data-trend-series]')){
+  const k=state.region+'|'+trendDimension,hidden=trendSelections.get(k)||new Set();
+  if(el.checked)hidden.delete(el.dataset.trendSeries);else hidden.add(el.dataset.trendSeries);
+  trendSelections.set(k,hidden);refreshComparison('[data-trend-series="'+el.dataset.trendSeries+'"]');
  }
 });
 document.addEventListener('click',event=>{
@@ -768,10 +874,15 @@ document.addEventListener('click',event=>{
   const sequence=id==='name'?['name','name:desc','codebook']:[id+':desc',id+':asc','codebook'];
   comparisonSort.set(state.region,sequence[(sequence.indexOf(old)+1)%sequence.length]);refreshComparison('[data-comparison-header="'+id+'"]');return;
  }
+ const point=event.target.closest('[data-trend-point]');if(point){showTrendPoint(point);return;}
+ const measure=event.target.closest('[data-trend-dimension]');
+ if(measure&&state.route==='language'){
+  trendDimension=measure.dataset.trendDimension;refreshComparison('[data-trend-dimension="'+trendDimension+'"]');return;
+ }
  const b=event.target.closest('[data-trend-select]');if(!b||state.route!=='language')return;
  const [k,,section]=dimensions.find(d=>d[0]===trendDimension)||dimensions[0],key=state.region+'|'+k;
- const group=comparisonGroup(comparisonData(),k,section).group;
- trendSelections.set(key,new Set(b.dataset.trendSelect==='all'?group.map(e=>e.id):[]));refreshComparison('[data-trend-select="'+b.dataset.trendSelect+'"]');
+ const group=trendGroup(comparisonData(),k,section);
+ trendSelections.set(key,new Set(b.dataset.trendSelect==='none'?group.map(e=>e.id):[]));refreshComparison('[data-trend-select="'+b.dataset.trendSelect+'"]');
 });
 document.addEventListener('selectionchange',capture);
 document.addEventListener('mouseup',capture);
@@ -914,5 +1025,5 @@ render=async function manualRender(){
  }
  updateWorkflowStatus();
 };
-window.ClauseCoding={parseBook,blockMarkup,writeToWorkbook,reportError:status,exportStarted,updateWorkflowStatus};
+window.ClauseCoding={parseBook,blockMarkup,writeToWorkbook,reportError:status,exportStarted,updateWorkflowStatus,scopeAnnotationCount};
 })();

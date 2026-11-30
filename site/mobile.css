@@ -953,3 +953,29 @@
  .lm-clean-table .comparison-table thead th{top:0}
  .comparison-footnote{position:static;background:#e9eee0;padding:5px 0}
 }
+
+
+/* Coding provenance, year-by-year trends and worked teaching examples. */
+.reading-contextual summary{font-weight:650;color:#45644a}
+.reading-contextual .micro{line-height:1.5}
+.trend-controls{justify-content:space-between;flex-wrap:wrap}
+.trend-measures,.trend-series-controls{display:flex;gap:6px;flex-wrap:wrap}
+.trend-measures button[aria-pressed="true"]{background:#365f43;color:#fff;border-color:#365f43}
+.trend-measures button:focus-visible,.trend-point:focus-visible{outline:2px solid #93513c;outline-offset:3px}
+.trend-point{cursor:help}
+.trend-point:hover,.trend-point:focus{stroke:#263e31;stroke-width:2.5}
+.trend-tooltip{position:fixed;z-index:100;pointer-events:none;white-space:pre-line;max-width:min(320px,calc(100vw - 16px));padding:8px 11px;border:1px solid #779574;border-radius:4px;background:#f5f5ea;color:#294735;font:12px/1.45 var(--sans);box-shadow:0 4px 14px #29473525}
+.trend-tooltip[hidden]{display:none}
+.trend-plot .trend-svg{flex-shrink:0;min-width:var(--trend-min,760px)}
+.trend-sample[data-capture-status="uncaptured"]{fill:#68786a}
+.trend-footnote{flex:none}
+.guide-worked-examples{margin-top:12px;border-top:1px solid #aebfa4;padding-top:10px}
+.guide-worked-examples h4{margin:0 0 5px;color:#345e40;font-size:14px}
+.guide-worked-examples>p{font-size:11px;line-height:1.4;margin:0 0 8px}
+.guide-worked-example{border-top:1px solid #c6d1bc;padding:8px 0}
+.guide-worked-example summary{font-weight:650;cursor:pointer;line-height:1.4;overflow-wrap:anywhere}
+.guide-worked-example dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:5px 8px;margin:8px 0;font-size:12px;line-height:1.4}
+.guide-worked-example dt{font-weight:650;color:#345e40}
+.guide-worked-example dd{margin:0;overflow-wrap:anywhere}
+.guide-worked-example>p{font-size:12px;line-height:1.45;margin:5px 0 0}
+@media(min-width:821px){.trend-plot{justify-content:flex-start}}

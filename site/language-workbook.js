@@ -26,6 +26,14 @@
   }
   w.Sheets.Index=X.utils.aoa_to_sheet(original);
  }
+ // Scope rules identify exact source blocks without changing text or clause IDs.
+ const VI_2026_SOURCE_HASH='a2851a28abcc7748f887c04ed8d4fca904ce4221fba65cf23ccb0065550635dc';
+ const contextualScopeNote='Contextual discourse: site-wide 4VI land acknowledgement; excluded from comparative About-page clause analysis. Original source and any earlier annotations retained.';
+ function sourceScope(source,block){
+  return (source?.id||source?.source_id)==='VI-C'&&source.source_text_sha256===VI_2026_SOURCE_HASH&&
+   (block?.id||block?.block_id)==='VI-C-B014'?'contextual':'primary';
+ }
+ function appendNote(value,note){const s=String(value||'');return s.includes(note)?s:s?s+'; '+note:note;}
  const human=s=>String(s||'').replace(/_/g,' ').replace(/^./,x=>x.toUpperCase());
  function participantSummary(v){
   if(!v)return '';
@@ -54,9 +62,13 @@
    let name=(source.region+' '+year).replace(/[\\/:?*\[\]]/g,' ').slice(0,31);
    assert(name&&!used.has(name),'Duplicate source worksheet '+name);used.add(name);
    const records=[],groups=[],matches=codes.filter(c=>c.source_id===source.source_id);
+   const contextIds=new Set(blocks.filter(b=>sourceScope(source,b)==='contextual').map(b=>b.block_id));
+   const eligibleMatches=matches.filter(c=>!contextIds.has(c.block_id));
+   if(contextIds.size)source.excluded_sections=appendNote(source.excluded_sections,contextualScopeNote);
    for(const b of blocks){
     assert(b.block_id&&b.source_id===source.source_id&&!blockIds.has(b.block_id),'Invalid source block '+b.block_id);blockIds.add(b.block_id);
-    records.push({...b,record_type:b.block_kind,text:b.original_text,source_url:source.source_url,participant_summary:participantSummary(b.participants)});
+    const note=contextIds.has(b.block_id)?appendNote(b.source_review_note,contextualScopeNote):b.source_review_note;
+    records.push({...b,source_review_note:note,record_type:b.block_kind,text:b.original_text,source_url:source.source_url,participant_summary:participantSummary(b.participants)});
     groups.push({hpt:Math.min(180,Math.max(30,15*Math.ceil(String(b.original_text).length/72)))});
     for(const c of matches.filter(c=>c.block_id===b.block_id)){
      records.push({...c,record_type:'clause',source_order:b.source_order,text:c.clause_text,source_url:source.source_url,participant_summary:participantSummary(c.participants)});
@@ -69,11 +81,11 @@
    sheet['!rows']=[{hpt:28},...groups];sheet['!outline']={above:true,left:true};
    sheet['!autofilter']={ref:sheet['!ref']};
    records.forEach((r,i)=>{if(/^https?:\/\//.test(r.source_url)){const cell=sheet[X.utils.encode_cell({r:i+1,c:3})];if(cell)cell.l={Target:r.source_url,Tooltip:'Open source capture'};}});
-   const coded=matches.filter(c=>c.coding_review_status==='coded'&&['human_original','human_accepted','human_edited'].includes(c.coding_provenance)&&c.boundary_review_status!=='rejected').length;
-   const reviewed=matches.filter(c=>c.boundary_review_status==='rejected').length+coded;
-   const confirmed=source.coding_completed_at_utc&&source.coding_completion_fingerprint&&matches.length>0&&reviewed===matches.length;
-   const status=confirmed?'Researcher confirmed complete':reviewed||matches.some(c=>c.coding_review_status!=='suggested')?'In progress':'Not coded';
-   plans.push({source:{...source,worksheet:name,legacy_worksheet:old,coded_clauses:coded,candidate_clauses:matches.length,coding_status:status},sheet});
+   const coded=eligibleMatches.filter(c=>c.coding_review_status==='coded'&&['human_original','human_accepted','human_edited'].includes(c.coding_provenance)&&c.boundary_review_status!=='rejected').length;
+   const reviewed=eligibleMatches.filter(c=>c.boundary_review_status==='rejected').length+coded;
+   const confirmed=source.coding_completed_at_utc&&source.coding_completion_fingerprint&&eligibleMatches.length>0&&reviewed===eligibleMatches.length;
+   const status=confirmed?'Researcher confirmed complete':reviewed||eligibleMatches.some(c=>c.coding_review_status!=='suggested')?'In progress':'Not coded';
+   plans.push({source:{...source,worksheet:name,legacy_worksheet:old,coded_clauses:coded,candidate_clauses:eligibleMatches.length,coding_status:status},sheet});
   }
   assert(codes.every(c=>blockIds.has(c.block_id)&&idx.some(s=>s.source_id===c.source_id)),'Clause refers to unknown source or block.');
   const ih=[...indexFields,'coded_clauses','candidate_clauses','coding_status',...indexCompletionFields(X,w),'legacy_worksheet'];
@@ -125,5 +137,5 @@
   X.utils.book_append_sheet(out,makeSheet(X,clauseFields,clauses),'Clauses');
   return out;
  }
- root.LanguageWorkbook={pack,unpack,isModern,columns,writeCompletion};
+ root.LanguageWorkbook={pack,unpack,isModern,columns,writeCompletion,sourceScope};
 })(typeof window==='object'?window:globalThis);
