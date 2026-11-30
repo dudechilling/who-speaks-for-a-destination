@@ -838,7 +838,7 @@ function trendSvg(model,w,h){
   if(labelled.includes(yr))svg+='<text class="trend-axis trend-year-label'+(captured?' trend-year-captured':'')+'" data-axis-year="'+yr+'" x="'+xx+'" y="'+(bottom+18)+'" text-anchor="middle">'+yr+'</text>';
   // Glyphs convey the three capture states without repeating text or
   // implying that missing observations are zero-valued data points.
-  svg+='<g class="trend-sample" data-trend-status data-trend-year="'+yr+'" data-capture-status="'+kind+'" transform="translate('+xx+' '+statusY+')" tabindex="0" role="img" aria-label="'+esc(yr+': '+status)+'"><circle r="+Math.min(9,Math.max(3,step/2))+'" fill="transparent"/>';
+  svg+='<g class="trend-sample" data-trend-status data-trend-year="'+yr+'" data-capture-status="'+kind+'" transform="translate('+xx+' '+statusY+')" tabindex="0" role="img" aria-label="'+esc(yr+': '+status)+'"><circle r="'+Math.min(9,Math.max(3,step/2))+'" fill="transparent"/>';
   svg+=kind==='reviewed'?'<circle r="4" class="trend-status-reviewed"/>':kind==='uncoded'?'<circle r="3.8" class="trend-status-uncoded"/>':'<path d="M-2 0H2" class="trend-status-uncaptured"/>';
   svg+='</g>';
  });
