@@ -293,9 +293,22 @@ const out=process.env.CLAUSE_QA_DIR||'/tmp';
  await m.locator('[data-manual-clause]').filter({hasText:clause}).first().click();await m.locator('#manual-evidence').waitFor();
  assert.equal(await m.locator('#manual-evidence').inputValue(),clause);
  assert.equal(await m.locator('#manual-process-type').inputValue(),'material');
- await m.locator('.manual-field').filter({has:m.locator('#manual-process-type')}).locator('.manual-help').tap();
- assert.match(await m.locator('.manual-tip:visible').first().innerText(),/Doing or happening\?/);
- await m.locator('[data-guide-close]').tap();
+ const mobileHelp=m.locator('.manual-field').filter({has:m.locator('#manual-process-type')}).locator('.manual-help');
+ await m.evaluate(()=>{
+  window.__qaHelpEvents=[];
+  const record=e=>{const n=e.target;window.__qaHelpEvents.push({type:e.type,target:n?.tagName||'window',id:n?.id||'',cls:typeof n?.className==='string'?n.className:'',newState:e.newState,viewport:[innerWidth,innerHeight],open:document.querySelectorAll('.manual-tip:popover-open').length});};
+  for(const type of ['pointerdown','click','focusin','beforetoggle','toggle'])document.addEventListener(type,record,true);
+  window.addEventListener('resize',record);
+ });
+ await mobileHelp.tap();
+ try{
+  assert.match(await m.locator('.manual-tip:visible').first().innerText(),/Doing or happening\?/);
+  await m.locator('[data-guide-close]').tap();
+ }catch(error){
+  console.log('MOBILE HELP DIAGNOSTIC',JSON.stringify(await m.evaluate(()=>({events:window.__qaHelpEvents,wide:matchMedia('(min-width:1280px)').matches,active:document.activeElement?.outerHTML?.slice(0,300),tips:[...document.querySelectorAll('.manual-tip')].map(n=>({hidden:n.hidden,open:n.matches(':popover-open'),text:n.textContent.slice(0,120)}))}))));
+  await m.screenshot({path:path.join(out,'mobile-help-failure.png')});
+  throw error;
+ }
  assert.match(await m.locator('#manual-represented-beneficiary + .manual-chips').innerText(),/Destination \/ region/);
  assert.equal(await m.evaluate(()=>document.documentElement.scrollWidth),390);
  await m.screenshot({path:path.join(out,'manual-coding-mobile.png')});
