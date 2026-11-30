@@ -265,7 +265,143 @@ function capture(){
 }function tip(s,k,id=''){
  return '<button type="button" class="manual-help" data-manual-help="'+esc(s)+'" data-key="'+esc(k)+'" data-select="'+esc(id)+'" aria-expanded="false" aria-label="Explain '+esc(label(s,k))+'">?</button>';
 }
-const helpArea=()=>'<p class="manual-tip" hidden role="status"></p>';
+const helpArea=()=>'<div class="manual-tip" hidden role="region" aria-label="Coding guidance"></div>';
+// Recognition cues supplement the canonical codebook. They never assign or change a code.
+const GUIDE_FIELDS={
+ process_type:['Process type','What kind of happening, thought, relationship or communication does the verb express?'],
+ process:['Process','Select the exact verb phrase, including relevant auxiliaries. Exclude its participants.'],
+ participants:['Participants','Who or what takes part in this process? Assign the grammatical role before the social group.'],
+ voice:['Voice','Does the Actor perform the action, or is the affected participant placed first?'],
+ institutional_priority:['Institutional priority','What objective or area of work is expressed by this process?'],
+ represented_beneficiary:['Represented beneficiary','Who or what is represented as benefiting, rather than merely mentioned?'],
+ presence:['Participant presence','Explicit words occur here; implicit participants are recoverable; omitted participants are unknown.'],
+ actor_group:['Actor group','Classify the actual Actor. A strategy, event or abstract idea is normally Non-social Actor.'],
+ boundary:['Clause boundary','Isolate one distinct process. Overlap only for an embedded interruption; record why.'],
+ note:['Evidence note','Explain contextual recovery, uncertainty, necessary overlap or why Other is needed.']
+};
+const GUIDE_CUES={
+ 'Process types':{
+ material:['Doing or happening?','Develop, support, create, change. Compare Mental when the verb expresses an intention rather than action.'],
+ mental:['Thinking, wanting, feeling or perceiving?','Believe, aim, value, recognize. Separate eligible actions expressed in a projected or dependent clause.'],
+ relational:['Being, having or becoming?','Be, become, have. Compare Existential when the clause simply presents existence.'],
+ verbal:['Saying or communicating?','Announce, inform, report. Identify the Sayer, communication and recipient if expressed.'],
+ behavioural:['Physiological or psychological behaviour?','Watch, listen, laugh. Routine institutional work is not behavioural merely because people perform it.'],
+ existential:['Is something presented as existing?','There is / there are. The Existent is what exists, not the word there.'],
+ unclear:['Is more context needed?','Use Unclear rather than guessing from a verb alone.']
+ },
+ 'Participant roles':{
+ actor:['Who or what performs the action?','An abstract entity can act grammatically; classify it as Non-social Actor.'],
+ goal:['Who or what is affected or acted upon?','“We develop a plan” — a plan. Contrast Scope: the extent or kind of action.'],
+ recipient:['Who receives a transferred good, service or benefit?','“We give members grants” — members. A funding source is not a Recipient.'],
+ client:['For whom is the action performed?','“We prepare materials for operators” — operators.'],
+ scope:['What specifies the action without being affected?','“We conduct a survey” — a survey. Contrast Goal for an affected entity.'],
+ senser:['Who thinks, wants, feels or perceives?','A pronoun is explicit even when its referent occurs elsewhere.'],
+ phenomenon:['What is thought, wanted, felt or perceived?','A projected action may be separately coded under the clause boundary rules.'],
+ carrier:['What is described?','“Our region is diverse” — Our region.'],
+ attribute:['What quality, class or status is assigned?','“Our region is diverse” — diverse.'],
+ token:['What is being identified?','“Our mission is promotion” — Our mission.'],
+ value:['What supplies the identifying meaning?','“Our mission is promotion” — promotion.'],
+ possessor:['Who or what has something?','“It has members” — It.'],
+ possessed:['What is possessed?','“It has members” — members.'],
+ sayer:['Who or what communicates?','“We announce programs” — We.'],
+ receiver:['Who receives the communication?','“We inform members” — members.'],
+ verbiage:['What is communicated?','“We announce programs” — programs.'],
+ target:['Who or what is addressed by a directed verbal action?','“We thank operators” — operators.'],
+ behaver:['Who performs the behaviour?','“Visitors watch the parade” — Visitors.'],
+ behaviour:['What behaviour is expressed by an additional participant?','“Visitors breathe a sigh of relief” — a sigh of relief.'],
+ existent:['What exists?','“There are visitor centres” — visitor centres.'],
+ other_role:['Does no defined role fit?','Explain the specific role in the evidence note.'],
+ unclear_role:['Is the role genuinely uncertain?','Compare the applicable roles and note the uncertainty.']
+ },
+ 'Voice':{
+ active:['Does the subject perform the process?','“We develop programs.” An implicit Actor can also occur in an active clause.'],
+ passive:['Is the subject affected by the process?','“Programs are developed.” Check for an expressed, recoverable or omitted Actor.'],
+ not_applicable:['Is the active/passive distinction inapplicable?','Project convention for relational and existential processes.'],
+ unclear:['Does the wording leave voice uncertain?','Review auxiliaries and grammatical participants.']
+ },
+ 'Institutional priorities':{
+ destination_marketing:['Is the objective promotion or attracting/retaining visitors?','Contrast Economic development: spending, revenue or employment.'],
+ economic_development:['Is the stated objective economic activity or growth?','Contrast Social equity and inclusion when the concern is equitable distribution.'],
+ industry_development:['Does the work support tourism enterprises or industry capacity?','Contrast Organizational development and administration: the RDMO’s own capacity.'],
+ community_development:['Does the objective improve community well-being or capacity?','A community mentioned as a location is not sufficient.'],
+ environmental_stewardship:['Is an environmental protection or restoration objective specified?','Contrast General stewardship when the object of stewardship is unspecified.'],
+ indigenous_tourism:['Does the objective support Indigenous-led tourism?','Contrast Indigenous self-determination and reconciliation: authority, rights or protocols.'],
+ coordination_partnerships:['Is collaboration or coordination itself expressed?','Receipt of funding alone is Resource acquisition and management, not necessarily partnership.'],
+ organizational_governance_accountability:['Is governance, oversight, ethical decision-making or accountability expressed?','Contrast routine program administration.'],
+ resource_acquisition_management:['Is securing, allocating or managing resources expressed?','Receipt of funding alone does not establish collaboration.'],
+ organizational_development_administration:['Is the RDMO’s own capacity or program administration expressed?','Do not add merely because the RDMO performs another substantive activity.'],
+ general_stewardship:['Is stewardship expressed without a specific objective?','Use the specific priority when environmental, community or economic work is stated.'],
+ social_equity_inclusion:['Is inequity, inclusion or a barrier to participation addressed?','Economic equity is distinct from aggregate economic growth.'],
+ indigenous_self_determination_reconciliation:['Are Indigenous rights, authority, reconciliation or protocols expressed?','Do not equate self-determination with Indigenous tourism enterprise support.'],
+ other:['Is the expressed objective outside every defined category?','Explain the residual priority in the evidence note.'],
+ not_expressed:['Is no objective or area of work expressed?','Do not infer likely downstream consequences.'],
+ unclear:['Is an objective expressed but difficult to classify?','Record the uncertainty rather than treating it as absent.']
+ },
+ 'Beneficiaries and social groups':{
+ tourism_industry:['Are tourism businesses or operators the relevant group?','A mention of tourism activity alone does not establish an industry beneficiary.'],
+ members:['Is the group identified through organizational membership?','Do not substitute businesses for members without source support.'],
+ residents_communities:['Are local people or communities represented as benefiting?','Contrast Destination / region: the place or destination brand itself.'],
+ destination_region:['Is the place or destination brand itself represented as benefiting?','“We strengthen the region’s competitiveness” qualifies; “We attract visitors to the region” alone does not. Beneficiary only.'],
+ visitors_travellers:['Are visitors or travellers the relevant group?','Attracting visitors does not automatically imply a benefit to them.'],
+ indigenous_peoples_nations:['Are Indigenous peoples, communities or Nations the relevant group?','Do not infer a group solely from a reference to Indigenous tourism.'],
+ government:['Is the group a government or public-sector authority?','Funding from government alone does not make government a beneficiary.'],
+ rdmo:['Is the regional organization itself the relevant group?','Owning or administering a program alone does not make the RDMO a beneficiary.'],
+ natural_environment_wildlife:['Is nature, habitat or wildlife represented as benefiting?','Distinct from a place or destination brand. Beneficiary only; use Non-social Actor for an inanimate Actor.'],
+ current_future_generations:['Are present or future generations explicitly represented as benefiting?','A long-term objective alone does not establish this group.'],
+ other:['Is an identified group outside the defined categories?','Explain the residual identity in the evidence note.'],
+ not_expressed:['Is no beneficiary identifiable?','A grammatical participant or location is not automatically a beneficiary.'],
+ non_social:['Is the actual Actor an object, event or abstract concept?','“Feedback drives change” — feedback. Actor only, never a beneficiary.'],
+ unclear:['Is the group or its role genuinely ambiguous?','“Stakeholders” may not identify a specific group.']
+ }
+};
+function guideContext(el){
+ if(!el)return null;
+ const id=el.id||'',k=el.dataset?.manualField||el.dataset?.manualAdd;
+ if(el.dataset?.manualHelp){
+  const section=el.dataset.manualHelp,key=el.dataset.key,sel=el.dataset.select,control=sel&&document.getElementById(sel);
+  const field=sel==='manual-actor-group'?'actor_group':sel==='manual-role'?'participants':section==='Coding fields'?key:section==='Institutional priorities'?'institutional_priority':section==='Beneficiaries and social groups'?'represented_beneficiary':key;
+  const sub=sel==='manual-role'?'Participant roles':sel==='manual-actor-group'?'Beneficiaries and social groups':sections[key];
+  return {field,section:sub||section,key:sub?(control?.value||''):section==='Coding fields'?'':key,control};
+ }
+ if(k&&GUIDE_FIELDS[k])return {field:k,section:sections[k],key:el.value,control:el};
+ if(id==='manual-role')return {field:'participants',section:'Participant roles',key:el.value,control:el};
+ if(id==='manual-presence'||id==='manual-implicit')return {field:'presence'};
+ if(id==='manual-actor-group')return {field:'actor_group',section:'Beneficiaries and social groups',key:el.value,control:el};
+ if(id==='manual-process'||el.dataset?.manualAction==='process'||id==='manual-evidence')return {field:'process'};
+ if(el.dataset?.manualAction==='adjust'||id==='manual-block-selector')return {field:'boundary'};
+ if(id==='manual-note')return {field:'note'};
+ if(el.dataset?.manualAction==='participant')return {field:'participants'};
+ return null;
+}
+function guideInfo(ctx){
+ const field=GUIDE_FIELDS[ctx?.field]||['Coding guide','Choose the process, select its exact words, then identify participants and purpose.'];
+ const choice=ctx?.section&&ctx.key&&entry(ctx.section,ctx.key),cue=choice&&GUIDE_CUES[ctx.section]?.[ctx.key];
+ return {title:choice?.label||field[0],question:cue?.[0]||field[1],contrast:cue?.[1]||'',definition:choice?.tip||''};
+}
+function updateCodingGuide(el){
+ const ctx=guideContext(el),line=document.querySelector('.manual-guide');
+ if(!ctx||!line)return;
+ const info=guideInfo(ctx);
+ line.querySelector('strong').textContent=info.title+': ';
+ line.querySelector('span').textContent=info.question;
+}
+function guideDetails(ctx){
+ const info=guideInfo(ctx);
+ const item=(title,body)=>'<div class="guide-example"><b>'+esc(title)+'</b><span>'+esc(body)+'</span></div>';
+ let out='<div class="guide-question">'+esc(info.question)+'</div>';
+ if(info.definition)out+=item('Codebook',info.definition);
+ if(info.contrast)out+=item('Distinguish',info.contrast);
+ if(!ctx.key&&ctx.section&&GUIDE_CUES[ctx.section]){
+  const allowed=ctx.control?.tagName==='SELECT'?new Set([...ctx.control.options].map(o=>o.value)):null;
+  out+=Object.entries(GUIDE_CUES[ctx.section]).filter(([id])=>entry(ctx.section,id)&&(!allowed||allowed.has(id))).map(([id,cue])=>item(label(ctx.section,id),cue[0]+' '+cue[1])).join('');
+ }else if(!info.definition&&ctx.field){
+  const def=entry('Coding fields',ctx.field)?.tip;if(def)out+=item('Codebook',def);
+ }
+ return out;
+}
+document.addEventListener('focusin',e=>{if(e.target.closest('.manual-coding-form'))updateCodingGuide(e.target);});
+document.addEventListener('change',e=>{if(e.target.id?.startsWith('manual-'))updateCodingGuide(e.target);});
+
 function options(s,value,filter=()=>true,placeholder='Choose…'){
  return '<option value="">'+esc(placeholder)+'</option>'+Object.values(catalog[s]||{}).filter(e=>filter(e.id)).map(e=>'<option value="'+esc(e.id)+'"'+(e.id===value?' selected':'')+'>'+esc(e.label)+'</option>').join('');
 }
@@ -314,7 +450,7 @@ function editor(r){
  const previous=records().findIndex(x=>x.clause_id===r.clause_id)>0;
  const issues=codingIssues(r);
  const message=notice||issues.join(' ');
- return '<div class="manual-editor manual-coding-form"><div class="manual-evidence"><div class="manual-editor-top"><label for="manual-evidence" class="coding-evidence-label">Selected clause</label><div class="manual-editor-nav"><button type="button" data-manual-action="previous" aria-label="Previous clause" title="Previous clause in source order" '+(previous?'':'disabled')+'>←</button><button type="button" data-manual-action="adjust">Adjust boundary</button><button type="button" data-manual-action="overview">All clauses</button><button type="button" data-manual-action="save">Save</button><button type="button" class="manual-primary" data-manual-action="save-next" title="'+(reviewAll?'Save and advance in source order':'Save and advance to the next unreviewed clause')+'">Save &amp; next</button></div></div><textarea readonly id="manual-evidence" aria-label="Selected clause. Highlight words to assign the process or participants." rows="'+Math.min(3,Math.max(2,Math.ceil(r.clause_text.length/95)))+'">'+esc(r.clause_text)+'</textarea><p class="manual-status" role="status">'+esc(message)+'</p></div><div class="manual-coding-fields">'+category('process_type',r)+category('voice',r)+'<div class="manual-field manual-wide"><label for="manual-process">Process</label>'+tip('Coding fields','process')+'<div class="manual-span-row"><input readonly id="manual-process" value="'+esc(r.process)+'" placeholder="Select process words in clause"><button type="button" data-manual-action="process">Use selected words</button></div>'+helpArea()+'</div>'+participantEditor(r)+multi('institutional_priority',r)+multi('represented_beneficiary',r)+'</div><div class="manual-coding-footer"><details class="manual-note"'+(r.coding_review_note||issues.some(x=>/Other:|Overlapping boundaries:/.test(x))?' open':'')+'><summary>Evidence / uncertainty note (required for Other or necessary overlap)</summary><label class="manual-note-label" for="manual-note">Contextual evidence, referent or coding uncertainty</label><textarea id="manual-note" rows="2" data-manual-field="coding_review_note">'+esc(r.coding_review_note)+'</textarea></details><div class="manual-actions"><button type="button" data-manual-action="delete">'+(suggested(r)?'Exclude suggestion':'Delete clause')+'</button></div></div></div>';
+ return '<div class="manual-editor manual-coding-form"><div class="manual-evidence"><div class="manual-editor-top"><label for="manual-evidence" class="coding-evidence-label">Selected clause</label><div class="manual-editor-nav"><button type="button" data-manual-action="previous" aria-label="Previous clause" title="Previous clause in source order" '+(previous?'':'disabled')+'>←</button><button type="button" data-manual-action="adjust">Adjust boundary</button><button type="button" data-manual-action="overview">All clauses</button><button type="button" data-manual-action="save">Save</button><button type="button" class="manual-primary" data-manual-action="save-next" title="'+(reviewAll?'Save and advance in source order':'Save and advance to the next unreviewed clause')+'">Save &amp; next</button></div></div><textarea readonly id="manual-evidence" aria-label="Selected clause. Highlight words to assign the process or participants." rows="'+Math.min(3,Math.max(2,Math.ceil(r.clause_text.length/95)))+'">'+esc(r.clause_text)+'</textarea><p class="manual-status" role="status">'+esc(message)+'</p><p class="manual-guide" aria-live="polite"><strong>Coding guide: </strong><span>Focus a field for a recognition question. Use ? for examples.</span></p></div><div class="manual-coding-fields">'+category('process_type',r)+category('voice',r)+'<div class="manual-field manual-wide"><label for="manual-process">Process</label>'+tip('Coding fields','process')+'<div class="manual-span-row"><input readonly id="manual-process" value="'+esc(r.process)+'" placeholder="Select process words in clause"><button type="button" data-manual-action="process">Use selected words</button></div>'+helpArea()+'</div>'+participantEditor(r)+multi('institutional_priority',r)+multi('represented_beneficiary',r)+'</div><div class="manual-coding-footer"><details class="manual-note"'+(r.coding_review_note||issues.some(x=>/Other:|Overlapping boundaries:/.test(x))?' open':'')+'><summary>Evidence / uncertainty note (required for Other or necessary overlap)</summary><label class="manual-note-label" for="manual-note">Contextual evidence, referent or coding uncertainty</label><textarea id="manual-note" rows="2" data-manual-field="coding_review_note">'+esc(r.coding_review_note)+'</textarea></details><div class="manual-actions"><button type="button" data-manual-action="delete">'+(suggested(r)?'Exclude suggestion':'Delete clause')+'</button></div></div></div>';
 }
 function readout(r){
  const p=r.participants;
@@ -485,11 +621,16 @@ document.addEventListener('click',event=>{
  if(open){if(t.dataset.manualClause&&getSelection()?.toString()&&candidate)return;event.preventDefault();event.stopImmediatePropagation();selected=open;candidate=null;if(!enabled)lensFilter='';getSelection()?.removeAllRanges();notice='';refresh(true);focusEditor();return;}
  if(t.dataset.manualHelp){
   event.preventDefault();const field=t.closest('.manual-field'),area=field?.querySelector('.manual-tip');if(!area)return;
-  const s=t.dataset.manualHelp,k=t.dataset.key,id=t.dataset.select,chosen=id?document.getElementById(id)?.value:'';
-  let sub=id==='manual-role'?'Participant roles':id==='manual-actor-group'?'Beneficiaries and social groups':sections[k];
-  const option=chosen&&entry(sub,chosen);
-  area.textContent=(entry(s,k)?.tip||'')+(option?' '+option.label+': '+option.tip:'');
-  area.hidden=!area.hidden;t.setAttribute('aria-expanded',String(!area.hidden));return;
+  const ctx=guideContext(t);
+  if(!ctx)return;
+  const same=area.dataset.guideKey===JSON.stringify([ctx.section,ctx.key,ctx.field]);
+  const show=area.hidden||!same;
+  // One open help area at a time; no edits, selection changes or form re-render.
+  for(const other of document.querySelectorAll('.manual-coding-form .manual-tip'))other.hidden=true;
+  for(const button of document.querySelectorAll('.manual-coding-form [data-manual-help]'))button.setAttribute('aria-expanded','false');
+  area.dataset.guideKey=JSON.stringify([ctx.section,ctx.key,ctx.field]);
+  area.innerHTML=guideDetails(ctx);
+  area.hidden=!show;t.setAttribute('aria-expanded',String(show));updateCodingGuide(t);return;
  }
  if(t.dataset.manualUseBlock){
   const b=data.clauses.find(x=>x.id===t.dataset.manualUseBlock),e=evidence('manual-block-selector');
