@@ -52,6 +52,7 @@ jobs:
           PY
           python - <<'PYCODE'
           from openpyxl import load_workbook
+          import json
           book=load_workbook('RDMO_about_coding_review.xlsx',read_only=True,data_only=True)
           assert 'Index' in book.sheetnames and 'Source Inventory' in book.sheetnames
           index=list(book['Index'].values)
@@ -99,7 +100,17 @@ jobs:
               raw=(b['corrected_text'] or b['text']).strip().encode('utf-16-le')
               assert raw[2*r['start_offset']:2*r['end_offset']].decode('utf-16-le')==r['text']
               if r['coding_review_status']=='suggested':
-                  assert all(r[field] in (None,'') for field in code_fields)
+                  assert r['boundary_provenance']=='machine_proposed'
+                  assert r['boundary_review_status']=='unreviewed'
+                  if r['coding_provenance']=='machine_proposed':
+                      assert all(r[field] not in (None,'') for field in code_fields)
+                      process=r['text'].encode('utf-16-le')
+                      assert 0 <= r['process_start'] < r['process_end'] <= len(process)//2
+                      assert process[2*r['process_start']:2*r['process_end']].decode('utf-16-le')==r['process']
+                      participants=json.loads(r['participants'])
+                      assert isinstance(participants,list) and participants
+                  else:
+                      assert all(r[field] in (None,'') for field in code_fields)
               if r['coding_review_status']=='coded':
                   assert r['coding_provenance'] in ('human_original','human_accepted','human_edited')
           book.close()

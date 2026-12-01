@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import crypto from 'node:crypto';
-test('Source-by-source workbook preserves source blocks and reviewed clause annotations',()=>{
+test('Source-by-source workbook preserves source blocks, reviewed annotations and unreviewed proposals',()=>{
  const c={};vm.createContext(c);
  vm.runInContext(fs.readFileSync(new URL('../vendor/xlsx.full.min.js',import.meta.url),'utf8'),c);
  const bytes=fs.readFileSync(new URL('../../RDMO_about_coding_review.xlsx',import.meta.url));
@@ -36,6 +36,8 @@ test('Source-by-source workbook preserves source blocks and reviewed clause anno
  }
  assert.equal(total,332);
  const suggestions=rows('Clauses');
+ const publishedProposals=suggestions.filter(r=>r.coding_review_status==='suggested'&&r.coding_provenance==='machine_proposed');
+ assert.ok(publishedProposals.length>0,'Canonical workbook includes machine-proposed annotations');
  assert.ok(suggestions.length>=16);
  assert.equal(new Set(suggestions.map(r=>r.clause_id)).size,suggestions.length);
  assert.deepEqual([...new Set(suggestions.map(r=>r.source_id))].sort(),[...index.map(r=>r.source_id)].sort());
@@ -47,7 +49,13 @@ test('Source-by-source workbook preserves source blocks and reviewed clause anno
   if(r.coding_review_status==='suggested'){
    assert.equal(r.boundary_provenance,'machine_proposed');
    assert.equal(r.boundary_review_status,'unreviewed');
-   for(const field of fields)assert.equal(r[field],'');
+   if(r.coding_provenance==='machine_proposed'){
+    for(const field of fields)assert.ok(r[field],r.clause_id+' '+field);
+    assert.ok(Number.isInteger(r.process_start)&&Number.isInteger(r.process_end)&&r.process_start>=0&&r.process_end>r.process_start&&r.process_end<=r.clause_text.length);
+    assert.equal(r.clause_text.slice(r.process_start,r.process_end),r.process);
+    const participants=JSON.parse(r.participants);
+    assert.ok(Array.isArray(participants)&&participants.length);
+   }else for(const field of fields)assert.equal(r[field],'');
   }
   if(r.coding_review_status==='coded')assert.ok(['human_original','human_accepted','human_edited'].includes(r.coding_provenance));
  }

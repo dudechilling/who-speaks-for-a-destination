@@ -6,9 +6,9 @@ A workbook-backed research atlas for CMNS 3500 at Thompson Rivers University.
 
 ## The published evidence
 
-**Language — one canonical workbook:** [RDMO_about_coding_review.xlsx](RDMO_about_coding_review.xlsx) is the sole canonical language workbook. Phase 01A contains 36 recovered, source-only About-page captures and a 41-record discovery inventory. Source blocks preserve recovered headings, paragraphs and list items. All active blocks are uncoded and marked “Awaiting researcher review.” Two likely duplicate capture pairs remain separately selectable until their substantive comparison is documented.
+**Language — one canonical workbook:** [RDMO_about_coding_review.xlsx](RDMO_about_coding_review.xlsx) contains 23 sampled About-page captures, 332 source blocks and a 41-record discovery inventory. The published annotations distinguish researcher coding from unreviewed machine proposals. Excluded boundaries and contextual source material do not contribute to the comparative clause analysis.
 
-Human review is recorded separately in human_* fields. Empty review fields are not accepted findings. Only some headings and paragraph boundaries have been checked against original captures; the boundary_basis column distinguishes screenshot-checked, DOM-locator and unverified groups. The website shows selected indexed passages, not necessarily entire historical webpages.
+The interface displays populated annotations with their provenance. Human review is recorded separately; machine-proposed annotations remain provisional. The website shows selected indexed passages, not necessarily entire historical webpages.
 
 **Governance — exploratory evidence register:** [governance.xlsx](governance.xlsx) contains README, Board, Sources and Snapshots. It pairs 23 sampled About-page periods with 20 selected board observations and three explicit gaps. Its machine-proposed affiliation categories adapt IRTS 2008 and ISIC Rev. 4 for governance analysis; definitions, prior labels and coding rationales are retained in the workbook. The roster evidence and categories have not been fully verified by the researcher.
 
@@ -18,8 +18,8 @@ The retained-source reconciliation is recorded in [the longitudinal inventory](c
 
 ## Adjudication: browser → Excel → GitHub
 
-1. Open **Language** and select an organization, observed year and, where present, capture. The visible blocks are source material only; the analytical fields state “Not coded.”
-2. The former clause proposals and segmentation are preserved privately at the Phase 01A archival reference. They are not part of the active workbook or public interface while Earl and ChatGPT develop the codebook.
+1. Open **Language** and select an organization and sampled year. The Captures, Trends and Tables views display the source-linked annotations and their provenance.
+2. Open coding mode from the workbook menu to review, revise or exclude proposed clauses. Proposals do not count as researcher-reviewed until adjudicated.
 3. Open the exported workbook in Excel. Inspect every correction and review status against the original source. Browser approval alone is not authenticated source verification.
 4. Replace the canonical workbook on GitHub main after manual inspection. GitHub Pages republishes the reviewed file, with changes preserved in Git history. Browser storage is local only; it does not write to GitHub.
 
@@ -31,7 +31,7 @@ The public mini-site no longer has a private researcher connection or approval A
 
 The Home blurbs are Markdown under [site/content/home/](site/content/home/). Profiles and current RDMO website links are edited under [site/content/profiles/](site/content/profiles/). Edit these on main to republish. Profile blurbs remain explicitly labelled editorial placeholders.
 
-The five independent regional organizations appear on Language and Governance; coding review is accessed from Language’s workbook menu. Vancouver, Coast & Mountains remains hatched on the official geography for context. Language opens in Timeline by default; Tables show source-specific thematic search cues, not human-confirmed findings.
+The five independent regional organizations appear on Language and Governance; coding review is accessed from Language’s workbook menu. Vancouver, Coast & Mountains remains hatched on the official geography for context. Language opens in Captures by default; Trends and Tables distinguish reviewed coding from provisional machine proposals.
 
 The [AI disclosure](site/content/ai-disclosure.md) is explicitly labelled placeholder material. It must be replaced with an accurate account before final publication.
 

@@ -11,6 +11,8 @@ SITE = Path("site")
 INDEX = SITE / "index.html"
 CODEBOOK = SITE / "content/home/codebook.md"
 GOVERNANCE = SITE / "data/governance.xlsx"
+LANGUAGE = SITE / "data/language.xlsx"
+LANGUAGE_META = re.compile(r'<meta name="atlas-language" content="(\./data/language\.[a-f0-9]{16}\.xlsx)">')
 GOVERNANCE_META = re.compile(r'<meta name="atlas-governance" content="(\./data/governance\.[a-f0-9]{16}\.xlsx)">')
 CODEBOOK_META = re.compile(r'<meta name="atlas-codebook" content="(\./content/home/codebook\.[a-f0-9]{16}\.md)">')
 ASSET = re.compile(r'(?P<attr>(?:href|src)=")(?P<path>\./[^"?]+\.(?:js|css))"')
@@ -57,7 +59,10 @@ def stamp(release):
     gov_copy = versioned_text(GOVERNANCE)
     gov_copy.write_bytes(GOVERNANCE.read_bytes())
     gov_path = "./" + gov_copy.relative_to(SITE).as_posix()
-    html = html.replace("</head>", f'<meta name="atlas-release" content="{release}">\n<meta name="atlas-codebook" content="{codebook_path}">\n<meta name="atlas-governance" content="{gov_path}">\n' + "".join(text_tags) + "</head>", 1)
+    language_copy = versioned_text(LANGUAGE)
+    language_copy.write_bytes(LANGUAGE.read_bytes())
+    language_path = "./" + language_copy.relative_to(SITE).as_posix()
+    html = html.replace("</head>", f'<meta name="atlas-release" content="{release}">\n<meta name="atlas-codebook" content="{codebook_path}">\n<meta name="atlas-governance" content="{gov_path}">\n<meta name="atlas-language" content="{language_path}">\n' + "".join(text_tags) + "</head>", 1)
     INDEX.write_text(html, encoding="utf-8")
     print(f"Versioned {count} local JS/CSS assets and {len(text_tags)} editorial Markdown files for {release}")
 
@@ -97,6 +102,11 @@ def verify(base, release):
     gov_meta = GOVERNANCE_META.search(local)
     if not gov_meta or gov_meta.group(1) != gov_path or (SITE / gov_path).read_bytes() != gov_data:
         raise ValueError("Staged governance workbook differs from canonical source")
+    language_path = "./" + versioned_text(LANGUAGE).relative_to(SITE).as_posix()
+    language_data = LANGUAGE.read_bytes()
+    language_meta = LANGUAGE_META.search(local)
+    if not language_meta or language_meta.group(1) != language_path or (SITE / language_path).read_bytes() != language_data:
+        raise ValueError("Staged language workbook differs from canonical source")
     for attempt in range(8):
         try:
             served = fetch(url).decode("utf-8")
@@ -122,7 +132,10 @@ def verify(base, release):
             live_gov = GOVERNANCE_META.search(served)
             if not live_gov or live_gov.group(1) != gov_path or digest(fetch(urljoin(url, gov_path))) != digest(gov_data):
                 raise ValueError("Public governance workbook differs from canonical source")
-            print(f"Verified live release {release}, {len(assets)} JS/CSS assets, {len(texts)} editorial Markdown files and governance workbook")
+            live_language = LANGUAGE_META.search(served)
+            if not live_language or live_language.group(1) != language_path or digest(fetch(urljoin(url, language_path))) != digest(language_data):
+                raise ValueError("Public language workbook differs from canonical source")
+            print(f"Verified live release {release}, {len(assets)} JS/CSS assets, {len(texts)} editorial Markdown files and both canonical workbooks")
             return
         except (OSError, ValueError) as error:
             print(f"Live verification attempt {attempt + 1}: {error}", flush=True)

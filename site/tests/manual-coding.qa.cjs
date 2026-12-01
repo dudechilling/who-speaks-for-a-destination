@@ -34,8 +34,31 @@ const out=process.env.CLAUSE_QA_DIR||'/tmp';
  // than only the older coding fixture. Check both fit and actual interactions.
  await live.locator('.reading-workbook-details summary').click();await live.locator('[data-manual-mode]').click();
  await live.locator('[data-region="island"]').first().click();
+ await live.locator('[data-language-view="table"]').click();
+ const table=live.locator('.comparison-table');
+ await table.waitFor();
+ // Cross-check the actual publication workbook, not a generated test fixture.
+ const languagePath=await live.locator('meta[name="atlas-language"]').getAttribute('content');
+ assert.match(languagePath,/^\.\/data\/language\.[a-f0-9]{16}\.xlsx$/);
+ const canonical=await live.request.get(new URL(languagePath,base+'/').href);
+ assert.ok(canonical.ok());
+ assert.deepEqual(await canonical.body(),fs.readFileSync(path.join(__dirname,'../../RDMO_about_coding_review.xlsx')));
+ const expectedProposals=await live.evaluate(async u=>{
+  const w=XLSX.read(await (await fetch(u)).arrayBuffer(),{type:'array'}),idx=XLSX.utils.sheet_to_json(w.Sheets.Index,{range:1,defval:''});
+  return idx.filter(r=>r.region==='Vancouver Island').map(r=>{
+   const rows=XLSX.utils.sheet_to_json(w.Sheets[r.worksheet],{defval:''});
+   return {year:Number(r.capture_timestamp.slice(0,4)),n:rows.filter(x=>x.record_type==='clause'&&x.coding_provenance==='machine_proposed'&&x.coding_review_status==='suggested'&&x.analysis_scope==='primary').length};
+  }).filter(r=>r.n>0);
+ },new URL(languagePath,base+'/').href);
+ assert.ok(expectedProposals.length>0,'Check a real machine-proposed observation');
+ for(const {year,n} of expectedProposals){
+  const header=table.locator('th:has([data-comparison-header="'+year+'"])');
+  assert.match(await header.locator('.comparison-sample').innerText(),new RegExp(n+' (?:machine-proposed|proposed)'));
+  assert.match(await header.locator('.review-stack').getAttribute('aria-label'),new RegExp('Machine proposed: '+n+'(?:;|$)'));
+ }
  await live.locator('[data-language-view="trends"]').click();
  await live.locator('.trend-point').first().waitFor();
+ for(const {year} of expectedProposals)await live.locator('[data-trend-year="'+year+'"][data-capture-status="proposed"]').waitFor();
  const fit=async(width,height)=>{
   await live.setViewportSize({width,height});
   await live.waitForFunction(()=>{
@@ -102,7 +125,7 @@ const out=process.env.CLAUSE_QA_DIR||'/tmp';
  await live.screenshot({path:path.join(out,'trends-live-mobile.png')});
  await actual.close();
  const fixture=process.env.QA_BASELINE_XLSX;
- const useFixture=async c=>{if(fixture)await c.route(/\/data\/language\.xlsx(?:\?.*)?$/,r=>r.fulfill({path:fixture,contentType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));};
+ const useFixture=async c=>{if(fixture)await c.route(/\/data\/language(?:\.[a-f0-9]+)?\.xlsx(?:\?.*)?$/,r=>r.fulfill({path:fixture,contentType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));};
  const ctx=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true});await useFixture(ctx);
  const p=await ctx.newPage(),errors=[];
  p.setDefaultTimeout(12000);p.on('pageerror',e=>errors.push(e.message));
