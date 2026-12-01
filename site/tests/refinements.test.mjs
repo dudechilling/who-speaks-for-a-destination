@@ -123,12 +123,15 @@ test('Phase 01A preserves source block order and paragraph identifiers',()=>{
  assert.ok(sheet.some(row=>row.paragraph_id));
  assert.ok(sheet.every(row=>row.source_review_status==='Awaiting researcher review'));
 });
-test('Global AI disclosure links to an explicitly labelled placeholder page',()=>{
+test('Global AI disclosure links to the substantive researcher disclosure',()=>{
  const page=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const disclosure=fs.readFileSync(new URL('../content/ai-disclosure.md',import.meta.url),'utf8');
  assert.match(page,/See how we used AI\./);
  assert.match(page,/href="#ai-disclosure"/);
- assert.match(disclosure,/Editorial placeholder/);
+ assert.match(disclosure,/^# How I used AI\s*$/m);
+ assert.doesNotMatch(disclosure,/Editorial placeholder|lorem ipsum/i);
+ for(const heading of ['Research direction','Source collection and analysis','Governance research','Website and writing','Reflections on AI'])
+  assert.ok(disclosure.includes('## '+heading+'\n'),'Disclosure section: '+heading);
 });
 
 test('tooltip definitions teach process types and participants without editorial caveats',()=>{

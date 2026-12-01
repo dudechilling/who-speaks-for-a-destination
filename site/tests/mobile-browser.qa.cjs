@@ -106,14 +106,27 @@ async function checkHomeBlurbs(browser,size){
    assert.equal(await panel.locator('.slide-credit a').count(),1,'Keep photograph attribution');
    // Even when compact desktop geometry requires scrolling, the final
    // paragraph must remain accessible without horizontal overflow.
-   const last=copy.locator('p').last();
-   await last.scrollIntoViewIfNeeded();
-   assert.ok(await last.evaluate(el=>{
-    const r=el.getBoundingClientRect(),v=document.querySelector('#view').getBoundingClientRect(),c=el.closest('.slide-text').getBoundingClientRect();
-    return r.bottom<=Math.min(v.bottom,c.bottom)+2&&r.bottom>=Math.max(v.top,c.top)-2&&r.left>=v.left-2&&r.right<=v.right+2;
-   }),'Final paragraph must be reachable');
-   await copy.evaluate(el=>{el.scrollTop=0;});
-   await panel.getByRole('heading',{name:title,exact:true}).scrollIntoViewIfNeeded();
+   // Initial rendering may replace the active slide after the first geometry
+   // check. Resolve the live DOM on each attempt and test the same visibility
+   // conditions within the same browser evaluation.
+   const reachable=await page.waitForFunction(title=>{
+    const panel=[...document.querySelectorAll('.home-blurb')].find(n=>n.getAttribute('aria-label')===title+' slide');
+    const c=panel?.querySelector('.slide-text'),el=c?.querySelector('p:last-of-type'),view=document.querySelector('#view');
+    if(!el?.isConnected||!view)return false;
+    el.scrollIntoView({block:'end',inline:'nearest',behavior:'instant'});
+    const r=el.getBoundingClientRect(),v=view.getBoundingClientRect(),b=c.getBoundingClientRect();
+    return r.bottom<=Math.min(v.bottom,b.bottom)+2&&r.bottom>=Math.max(v.top,b.top)-2&&r.left>=v.left-2&&r.right<=v.right+2;
+   },title,{timeout:12000});
+   assert.ok(await reachable.jsonValue(),'Final paragraph must be reachable');
+   await reachable.dispose();
+   const reset=await page.waitForFunction(title=>{
+    const panel=[...document.querySelectorAll('.home-blurb')].find(n=>n.getAttribute('aria-label')===title+' slide');
+    const c=panel?.querySelector('.slide-text'),h=c?.querySelector('h1');
+    if(!h?.isConnected)return false;
+    c.scrollTop=0;h.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+    return c.scrollTop<=2;
+   },title,{timeout:12000});
+   await reset.dispose();
    await page.screenshot({path:path.join(screenshots,'home-'+(index?'rdmos':'project')+'-'+size.width+'x'+size.height+'.png')});
    if(index===1){
     assert.equal(staleRequests,0,'The release must not request stale unversioned RDMO Markdown');

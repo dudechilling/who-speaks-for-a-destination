@@ -119,8 +119,7 @@ jobs:
           cmp governance.xlsx site/data/governance.xlsx
           for file in site/language-workbook.js site/app.js site/reading-layout.js site/language-table.js site/refinements.js site/canonical-workflow.js site/clause-coding.js; do node --check "$file"; done
           node --test site/tests/*.mjs
-          if grep -R -qi --exclude='ai-disclosure.md' 'lorem ipsum' site/content; then echo 'Unexpected placeholder found'; exit 1; fi
-          grep -qi 'Editorial placeholder' site/content/ai-disclosure.md
+          if grep -R -Eqi 'lorem ipsum|Editorial placeholder' site/content; then echo 'Unexpected placeholder found'; exit 1; fi
       - name: Fingerprint deployed JavaScript and CSS
         run: python scripts/version_site_assets.py --release "$GITHUB_SHA"
       - uses: actions/configure-pages@v5

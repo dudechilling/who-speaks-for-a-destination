@@ -9,7 +9,7 @@ An undergraduate research atlas for CMNS 3500 at Thompson Rivers University, com
 | [Language workbook](RDMO_about_coding_review.xlsx) | 23 About-page captures, source inventory, clause annotations and codebook |
 | [Governance workbook](governance.xlsx) | Dated board rosters, affiliation classifications and source register |
 | [Methodology](methodology.md) | Scope, evidence, coding and limitations |
-| [AI disclosure](site/content/ai-disclosure.md) | Public disclosure (currently awaiting researcher approval) |
+| [AI disclosure](site/content/ai-disclosure.md) | Researcher's account of AI use and research limitations |
 | [Website](site/) | Research exhibit and workbook-driven analysis interface |
 
 The Language workbook distinguishes researcher-reviewed annotations from unreviewed machine proposals. Governance research remains exploratory and has not been fully verified by the researcher.
