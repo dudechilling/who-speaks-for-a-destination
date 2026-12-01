@@ -1123,3 +1123,10 @@
  .gov-area-legend,.gov-area-values{gap:6px 10px;font-size:11px}
  .gov-area-year-label:not(.gov-axis-end){display:none}
 }
+
+/* Separate the mobile roster year buttons from the enlarged slider hit area. */
+@media(max-width:820px){
+ .governance-date-strip .lm-observation-line{height:94px;min-height:94px}
+ .governance-date-strip .lm-observation-labels{height:63px}
+ .governance-date-strip .lm-observation-labels button{min-height:44px}
+}
