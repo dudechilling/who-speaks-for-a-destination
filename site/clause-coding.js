@@ -270,10 +270,7 @@ function lensToolbar(){
  let bar=header.parentElement.querySelector('.manual-lens-toolbar');
  if(enabled||!records().some(coded)){bar?.remove();return;}
  if(!bar){bar=document.createElement('div');bar.className='manual-lens-toolbar';header.after(bar);}
- const r=current(),dim=dimensions.find(d=>d[0]===lens),countsFor=dim?counts(records(),lens):{};
- const selectedLegend=r?Array.from(new Map(grammaticalSpans(r).map(x=>[x.title,x])).values()):[];
- bar.innerHTML='<div class="manual-lens-buttons" role="group" aria-label="Source annotation lens">'+dimensions.map(([id,,,name])=>'<button type="button" data-manual-lens="'+id+'" aria-pressed="'+(lens===id)+'">'+name+'</button>').join('')+'</div>'+
- (r?'<div class="manual-lens-legend selected-grammar-legend" aria-label="Selected clause structure">'+selectedLegend.map(x=>'<span><i aria-hidden="true" style="background:'+x.colour+'"></i>'+esc(x.title)+'</span>').join('')+'<button type="button" data-manual-action="overview">Clear selection</button></div>':dim?'<div class="manual-lens-legend" aria-label="Colour legend">'+Object.keys(countsFor).map(k=>'<button type="button" data-manual-filter="'+esc(k)+'" data-manual-dimension="'+lens+'" aria-pressed="'+(lensFilter===k)+'"><i style="background:'+hue(k)+'"></i>'+esc(label(dim[2],k))+'</button>').join('')+(lensFilter?'<button type="button" data-manual-clear>Clear filter</button>':'')+'</div>':'');
+ bar.innerHTML='<div class="manual-lens-buttons" role="group" aria-label="Source annotation lens">'+dimensions.map(([id,,,name])=>'<button type="button" data-manual-lens="'+id+'" aria-pressed="'+(lens===id)+'">'+name+'</button>').join('')+(lensFilter?'<button type="button" class="manual-clear-filter" data-manual-clear>Clear filter</button>':'')+'</div>';
 }
 function updateButtons(){document.querySelectorAll('[data-manual-action="use"]').forEach(b=>{b.disabled=!candidate;b.textContent=candidate?'Code selected text':'Select text to code';});}
 function capture(){
@@ -284,11 +281,7 @@ function capture(){
  const b=data.clauses.find(b=>b.id===a.dataset.sourceBlock),pre=document.createRange();if(!b)return;
  pre.selectNodeContents(a);pre.setEnd(r.startContainer,r.startOffset);const x=Number(a.dataset.baseOffset)+pre.toString().length;
  pre.setEnd(r.endContainer,r.endOffset);candidate=rangeFor(b,x,Number(a.dataset.baseOffset)+pre.toString().length);updateButtons();
-}function tip(s,k,id=''){
- return '<button type="button" class="manual-help" data-manual-help="'+esc(s)+'" data-key="'+esc(k)+'" data-select="'+esc(id)+'" aria-expanded="false" aria-label="Explain '+esc(label(s,k))+'">?</button>';
-}
-const helpArea=()=>'<div class="manual-tip" popover="manual" hidden tabindex="0" role="region" aria-label="Coding guidance"></div>';
-// Recognition cues supplement the canonical codebook. They never assign or change a code.
+}// Recognition cues supplement the canonical codebook. They never assign or change a code.
 const GUIDE_FIELDS={
  process_type:['Process type','What kind of happening, thought, relationship or communication does the verb express?'],
  process:['Process','Select the exact verb phrase, including relevant auxiliaries. Exclude its participants.'],
@@ -379,12 +372,6 @@ const GUIDE_CUES={
 function guideContext(el){
  if(!el)return null;
  const id=el.id||'',k=el.dataset?.manualField||el.dataset?.manualAdd;
- if(el.dataset?.manualHelp){
-  const section=el.dataset.manualHelp,key=el.dataset.key,sel=el.dataset.select,control=sel&&document.getElementById(sel);
-  const field=sel==='manual-actor-group'?'actor_group':sel==='manual-role'?'participants':section==='Coding fields'?key:section==='Institutional priorities'?'institutional_priority':section==='Beneficiaries and social groups'?'represented_beneficiary':key;
-  const sub=sel==='manual-role'?'Participant roles':sel==='manual-actor-group'?'Beneficiaries and social groups':sections[key];
-  return {field,section:sub||section,key:sub?(control?.value||''):section==='Coding fields'?'':key,control};
- }
  if(k&&GUIDE_FIELDS[k])return {field:k,section:sections[k],key:el.value,control:el};
  if(id==='manual-role')return {field:'participants',section:'Participant roles',key:el.value,control:el};
  if(id==='manual-presence'||id==='manual-implicit')return {field:'presence'};
@@ -401,37 +388,35 @@ function guideInfo(ctx){
  return {title:choice?.label||field[0],question:cue?.[0]||field[1],contrast:cue?.[1]||'',definition:choice?.tip||''};
 }
 const wideGuide=()=>matchMedia('(min-width:1280px)').matches;
+let compactGuideOpen=false;
 function renderGuideContext(ctx){
  if(!ctx)return;
- const info=guideInfo(ctx);
  const pane=document.querySelector('.coding-guide-panel');
- if(pane){
-  pane.querySelector('.guide-current-title').textContent=info.title;
-  const content=pane.querySelector('.guide-content');
-  content.innerHTML=guideDetails(ctx);
-  pane.querySelector('.reading-scroll').scrollTop=0;
-  return;
- }
- const line=document.querySelector('.manual-guide');if(!line)return;
- line.querySelector('strong').textContent=info.title+': ';
- line.querySelector('span').textContent=info.question;
+ if(!pane)return;
+ const info=guideInfo(ctx);
+ pane.querySelector('.guide-current-title').textContent=info.title;
+ pane.querySelector('.guide-content').innerHTML=guideDetails(ctx);
+ pane.querySelector('.reading-scroll').scrollTop=0;
 }
 function syncGuidePanel(){
  const layout=document.querySelector('.reading-language'),panels=layout?.querySelector('.reading-panels');
  if(!panels)return;
- const show=enabled&&wideGuide();
- layout.classList.toggle('coding-guide-layout',show);
+ const wide=wideGuide();
+ layout.classList.toggle('coding-guide-layout',enabled&&wide);
+ layout.classList.toggle('compact-guide-layout',enabled&&!wide);
  let pane=panels.querySelector('.coding-guide-panel');
- if(!show){pane?.remove();return;}
- if(!pane){
-  pane=document.createElement('aside');pane.className='reading-card coding-guide-panel';pane.id='coding-guide-panel';pane.setAttribute('aria-label','Coding assistance');
-  pane.innerHTML='<header><h2>Coding assistance</h2><span>v0.9</span></header><div class="reading-scroll"><p class="guide-context-label">Current field</p><h3 class="guide-current-title">Clause boundary</h3><div class="guide-content"></div></div>';
+ if(!enabled){pane?.remove();return;}
+ if(!pane||pane.classList.contains('guide-compact')===wide){
+  pane?.remove();
+  pane=document.createElement('aside');pane.className='reading-card coding-guide-panel'+(wide?'':' guide-compact');pane.id='coding-guide-panel';pane.setAttribute('aria-label','Coding assistance');
+  const content='<div class="reading-scroll"><p class="guide-context-label">Current field</p><h3 class="guide-current-title">Clause boundary</h3><div class="guide-content"></div></div>';
+  pane.innerHTML=wide?'<header><h2>Coding assistance</h2><span>v0.9</span></header>'+content:'<details'+(compactGuideOpen?' open':'')+'><summary>Coding assistance</summary>'+content+'</details>';
+  const details=pane.querySelector('details');
+  if(details)details.addEventListener('toggle',()=>{compactGuideOpen=details.open;});
   panels.append(pane);
  }
- // Keep the title on one line in the workspace without altering the public title.
  const br=layout.querySelector('.reading-heading .page-title br');
- if(br&&!br.previousSibling?.textContent.endsWith(' '))br.before(document.createTextNode(' '));
- for(const b of layout.querySelectorAll('[data-manual-help]'))b.setAttribute('aria-controls','coding-guide-panel');
+ if(wide&&br&&!br.previousSibling?.textContent.endsWith(' '))br.before(document.createTextNode(' '));
  const r=current(),control=document.getElementById('manual-process-type');
  renderGuideContext(r&&control?{field:'process_type',section:'Process types',key:r.process_type,control}:{field:'boundary'});
 }
@@ -528,57 +513,15 @@ function guideDetails(ctx){
  }
  return out+workedExamples(ctx);
 }
-let guidePopup=null,guideTrigger=null;
-function closeCodingHelp(restore=false){
- const popup=guidePopup,trigger=guideTrigger;
- guidePopup=null;guideTrigger=null;
- if(popup){
-  if(typeof popup.hidePopover==='function'&&popup.matches(':popover-open'))popup.hidePopover();
-  popup.hidden=true;
- }
- if(trigger){trigger.setAttribute('aria-expanded','false');if(restore&&trigger.isConnected)trigger.focus({preventScroll:true});}
-}
-function openCodingHelp(area,trigger,ctx){
- if(document.querySelector('.coding-guide-panel')){
-  closeCodingHelp();renderGuideContext(ctx);return;
- }
- closeCodingHelp();
- guidePopup=area;guideTrigger=trigger;
- area.innerHTML='<div class="guide-heading"><strong>'+esc(guideInfo(ctx).title)+'</strong><button type="button" data-guide-close aria-label="Close coding help">×</button></div>'+guideDetails(ctx);
- area.hidden=false;trigger.setAttribute('aria-expanded','true');
- if(typeof area.showPopover==='function'){
-  const panel=trigger.closest('.reading-annotations')?.getBoundingClientRect(),anchor=trigger.getBoundingClientRect();
-  const vw=document.documentElement.clientWidth,vh=window.innerHeight;
-  const w=Math.min(420,vw-16,panel?Math.max(250,panel.width-24):420);
-  area.style.width=w+'px';
-  area.style.left=Math.max(8,Math.min(vw-w-8,panel?panel.right-w-12:anchor.right-w))+'px';
-  area.style.top='8px';
-  area.showPopover();
-  const h=area.getBoundingClientRect().height;
-  const y=anchor.bottom+8+h<=vh-8?anchor.bottom+8:anchor.top-8-h>=8?anchor.top-8-h:Math.max(8,Math.min(vh-h-8,anchor.bottom+8));
-  area.style.top=y+'px';
- }
- area.focus({preventScroll:true});
-}
-document.addEventListener('pointerdown',e=>{
- if(guidePopup&&!guidePopup.contains(e.target)&&!e.target.closest('[data-manual-help]'))closeCodingHelp();
-},true);
-document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&guidePopup){e.preventDefault();e.stopImmediatePropagation();closeCodingHelp(true);}
-},true);
 document.addEventListener('focusin',e=>{
- if(guidePopup&&e.target!==guideTrigger&&!guidePopup.contains(e.target))closeCodingHelp();
- // A help button must not shift between pointerdown and click on a phone.
- // Its explicit activation opens the contextual help; ordinary field focus
- // can still update the inline recognition question.
- if(e.target.closest('.manual-coding-form')&&!e.target.closest('[data-manual-help]'))updateCodingGuide(e.target);
+ if(e.target.closest('.manual-coding-form'))updateCodingGuide(e.target);
 });
 document.addEventListener('change',e=>{
  if(!e.target.id?.startsWith('manual-'))return;
  const ctx=guideContext(e.target);
  queueMicrotask(()=>{if(ctx)renderGuideContext(ctx);});
 });
-window.addEventListener('resize',()=>{closeCodingHelp();syncGuidePanel();});
+window.addEventListener('resize',syncGuidePanel);
 
 function options(s,value,filter=()=>true,placeholder='Choose…'){
  return '<option value="">'+esc(placeholder)+'</option>'+Object.values(catalog[s]||{}).filter(e=>filter(e.id)).map(e=>'<option value="'+esc(e.id)+'"'+(e.id===value?' selected':'')+'>'+esc(e.label)+'</option>').join('');
@@ -614,21 +557,21 @@ function codingIssues(r){
 function category(k,r){
  const id='manual-'+k.replaceAll('_','-');
  const constrained=k==='voice'&&voiceNotApplicable(r);
- return '<div class="manual-field"><label for="'+id+'">'+esc(label('Coding fields',k))+'</label>'+tip('Coding fields',k,id)+'<select id="'+id+'" data-manual-field="'+k+'"'+(constrained&&r.voice!=='not_applicable'?' aria-invalid="true"':'')+'>'+options(sections[k],r[k],x=>!constrained||x==='not_applicable'||x===r[k])+'</select>'+helpArea()+'</div>';
+ return '<div class="manual-field"><label for="'+id+'">'+esc(label('Coding fields',k))+'</label>'+'<select id="'+id+'" data-manual-field="'+k+'"'+(constrained&&r.voice!=='not_applicable'?' aria-invalid="true"':'')+'>'+options(sections[k],r[k],x=>!constrained||x==='not_applicable'||x===r[k])+'</select>'+'</div>';
 }
 function multi(k,r){
  const id='manual-'+k.replaceAll('_','-'),s=sections[k],values=r[k]||[];
- return '<div class="manual-field"><label for="'+id+'">'+esc(label('Coding fields',k))+'</label>'+tip('Coding fields',k,id)+'<select id="'+id+'" data-manual-add="'+k+'">'+options(s,'',x=>!values.includes(x)&&x!=='non_social','Add category…')+'</select><div class="manual-chips">'+values.map(x=>'<span>'+esc(label(s,x))+tip(s,x)+'<button type="button" data-manual-remove="'+k+'" data-value="'+esc(x)+'" aria-label="Remove '+esc(label(s,x))+'">×</button></span>').join('')+'</div>'+helpArea()+'</div>';
+ return '<div class="manual-field"><label for="'+id+'">'+esc(label('Coding fields',k))+'</label>'+'<select id="'+id+'" data-manual-add="'+k+'">'+options(s,'',x=>!values.includes(x)&&x!=='non_social','Add category…')+'</select><div class="manual-chips">'+values.map(x=>'<span>'+esc(label(s,x))+'<button type="button" data-manual-remove="'+k+'" data-value="'+esc(x)+'" aria-label="Remove '+esc(label(s,x))+'">×</button></span>').join('')+'</div>'+'</div>';
 }
 function participantEditor(r){
  const roles=[...(PARTICIPANT_ROLES[r.process_type]||[]),'other_role','unclear_role'];
- return '<div class="manual-field manual-wide manual-participant-field"><label for="manual-role">Participants</label>'+tip('Coding fields','participants','manual-role')+'<div class="manual-participant-controls"><select id="manual-role" aria-label="Participant role">'+options('Participant roles','',x=>roles.includes(x),'Choose role…')+'</select><select id="manual-presence" aria-label="Participant presence"><option value="explicit">Explicit (incl. pronouns)</option><option value="implicit">Implicit</option><option value="omitted">Omitted</option></select><button type="button" data-manual-action="participant" aria-label="Add participant">Add</button></div><input id="manual-implicit" hidden placeholder="Recoverable participant (from context)" aria-label="Implicit participant recoverable from context"><div id="manual-actor-wrap" hidden><label for="manual-actor-group">Actor group</label>'+tip('Beneficiaries and social groups','rdmo','manual-actor-group')+'<select id="manual-actor-group">'+options('Beneficiaries and social groups','',x=>!['not_expressed','destination_region','natural_environment_wildlife'].includes(x))+'</select></div><div class="manual-participants">'+r.participants.map((p,i)=>'<div><span><b>'+esc(label('Participant roles',p.role))+'</b> '+esc(p.words||p.presence)+(p.group?' · '+esc(label('Beneficiaries and social groups',p.group)):'')+'</span><button type="button" data-manual-remove-participant="'+i+'" aria-label="Remove participant">×</button></div>').join('')+'</div>'+helpArea()+'</div>';
+ return '<div class="manual-field manual-wide manual-participant-field"><label for="manual-role">Participants</label>'+'<div class="manual-participant-controls"><select id="manual-role" aria-label="Participant role">'+options('Participant roles','',x=>roles.includes(x),'Choose role…')+'</select><select id="manual-presence" aria-label="Participant presence"><option value="explicit">Explicit (incl. pronouns)</option><option value="implicit">Implicit</option><option value="omitted">Omitted</option></select><button type="button" data-manual-action="participant" aria-label="Add participant">Add</button></div><input id="manual-implicit" hidden placeholder="Recoverable participant (from context)" aria-label="Implicit participant recoverable from context"><div id="manual-actor-wrap" hidden><label for="manual-actor-group">Actor group</label>'+'<select id="manual-actor-group">'+options('Beneficiaries and social groups','',x=>!['not_expressed','destination_region','natural_environment_wildlife'].includes(x))+'</select></div><div class="manual-participants">'+r.participants.map((p,i)=>'<div><span><b>'+esc(label('Participant roles',p.role))+'</b> '+esc(p.words||p.presence)+(p.group?' · '+esc(label('Beneficiaries and social groups',p.group)):'')+'</span><button type="button" data-manual-remove-participant="'+i+'" aria-label="Remove participant">×</button></div>').join('')+'</div>'+'</div>';
 }
 function editor(r){
  const previous=records().findIndex(x=>x.clause_id===r.clause_id)>0;
  const issues=codingIssues(r);
  const message=notice||issues.join(' ');
- return '<div class="manual-editor manual-coding-form"><div class="manual-evidence"><div class="manual-editor-top"><label for="manual-evidence" class="coding-evidence-label">Selected clause</label><div class="manual-editor-nav"><button type="button" data-manual-action="previous" aria-label="Previous clause" title="Previous clause in source order" '+(previous?'':'disabled')+'>←</button><button type="button" data-manual-action="adjust">Adjust boundary</button><button type="button" data-manual-action="overview">All clauses</button><button type="button" data-manual-action="save">Save</button><button type="button" class="manual-primary" data-manual-action="save-next" title="'+(reviewAll?'Save and advance in source order':'Save and advance to the next unreviewed clause')+'">Save &amp; next</button></div></div><textarea readonly id="manual-evidence" aria-label="Selected clause. Highlight words to assign the process or participants." rows="'+Math.min(3,Math.max(2,Math.ceil(r.clause_text.length/95)))+'">'+esc(r.clause_text)+'</textarea><p class="manual-status" role="status">'+esc(message)+'</p><p class="manual-guide" aria-live="polite"><strong>Coding guide: </strong><span>Focus a field for a recognition question. Use ? for examples.</span></p></div><div class="manual-coding-fields">'+category('process_type',r)+category('voice',r)+'<div class="manual-field manual-wide"><label for="manual-process">Process</label>'+tip('Coding fields','process')+'<div class="manual-span-row"><input readonly id="manual-process" value="'+esc(r.process)+'" placeholder="Select process words in clause"><button type="button" data-manual-action="process">Use selected words</button></div>'+helpArea()+'</div>'+participantEditor(r)+multi('institutional_priority',r)+multi('represented_beneficiary',r)+'</div><div class="manual-coding-footer"><details class="manual-note"'+(r.coding_review_note||issues.some(x=>/Other:|Overlapping boundaries:/.test(x))?' open':'')+'><summary>Evidence / uncertainty note (required for Other or necessary overlap)</summary><label class="manual-note-label" for="manual-note">Contextual evidence, referent or coding uncertainty</label><textarea id="manual-note" rows="2" data-manual-field="coding_review_note">'+esc(r.coding_review_note)+'</textarea></details><div class="manual-actions"><button type="button" data-manual-action="delete">'+(suggested(r)?'Exclude suggestion':'Delete clause')+'</button></div></div></div>';
+ return '<div class="manual-editor manual-coding-form"><div class="manual-evidence"><div class="manual-editor-top"><label for="manual-evidence" class="coding-evidence-label">Selected clause</label><div class="manual-editor-nav"><button type="button" data-manual-action="previous" aria-label="Previous clause" '+(previous?'':'disabled')+'>←</button><button type="button" data-manual-action="adjust">Adjust boundary</button><button type="button" data-manual-action="overview">All clauses</button><button type="button" data-manual-action="save">Save</button><button type="button" class="manual-primary" data-manual-action="save-next" aria-label="'+(reviewAll?'Save and advance in source order':'Save and advance to the next unreviewed clause')+'">Save &amp; next</button></div></div><textarea readonly id="manual-evidence" aria-label="Selected clause. Highlight words to assign the process or participants." rows="'+Math.min(3,Math.max(2,Math.ceil(r.clause_text.length/95)))+'">'+esc(r.clause_text)+'</textarea><p class="manual-status" role="status">'+esc(message)+'</p></div><div class="manual-coding-fields">'+category('process_type',r)+category('voice',r)+'<div class="manual-field manual-wide"><label for="manual-process">Process</label>'+'<div class="manual-span-row"><input readonly id="manual-process" value="'+esc(r.process)+'" placeholder="Select process words in clause"><button type="button" data-manual-action="process">Use selected words</button></div>'+'</div>'+participantEditor(r)+multi('institutional_priority',r)+multi('represented_beneficiary',r)+'</div><div class="manual-coding-footer"><details class="manual-note"'+(r.coding_review_note||issues.some(x=>/Other:|Overlapping boundaries:/.test(x))?' open':'')+'><summary>Evidence / uncertainty note (required for Other or necessary overlap)</summary><label class="manual-note-label" for="manual-note">Contextual evidence, referent or coding uncertainty</label><textarea id="manual-note" rows="2" data-manual-field="coding_review_note">'+esc(r.coding_review_note)+'</textarea></details><div class="manual-actions"><button type="button" data-manual-action="delete">'+(suggested(r)?'Exclude suggestion':'Delete clause')+'</button></div></div></div>';
 }
 function readout(r){
  const p=r.participants;
@@ -666,7 +609,6 @@ function overview(){
 }
 function annotations(){const r=current();return r?(enabled?editor(r):readout(r)):overview();}
 function refresh(left=false){
- closeCodingHelp();
  const panel=document.querySelector('.reading-language .reading-annotations'),body=panel?.querySelector('.reading-scroll');if(!body)return;
  const y=body.scrollTop;body.innerHTML=annotations();body.scrollTop=y;
  const heading=panel.querySelector('header h2');if(heading){let number=heading.querySelector('.clause-position');const r=current(),rs=records();if(enabled&&r){if(!number){number=document.createElement('small');number.className='clause-position';heading.append(number);}number.textContent='Clause '+(rs.findIndex(x=>x.clause_id===r.clause_id)+1)+' of '+rs.length;}else number?.remove();}
@@ -1003,14 +945,6 @@ document.addEventListener('click',event=>{
   refresh(true);const target=[...document.querySelectorAll('[data-manual-lens],[data-manual-filter]')].find(b=>t.dataset.manualLens?b.dataset.manualLens===lens:b.dataset.manualFilter===lensFilter&&b.dataset.manualDimension===lens);target?.focus({preventScroll:true});return;
  }
  if(open){if(t.dataset.manualClause&&getSelection()?.toString()&&candidate)return;event.preventDefault();event.stopImmediatePropagation();selected=open;candidate=null;if(!enabled)lensFilter='';getSelection()?.removeAllRanges();notice='';refresh(true);focusEditor();return;}
- if(t.hasAttribute('data-guide-close')){event.preventDefault();closeCodingHelp(true);return;}
- if(t.dataset.manualHelp){
-  event.preventDefault();const field=t.closest('.manual-field'),area=field?.querySelector('.manual-tip');if(!area)return;
-  const ctx=guideContext(t);
-  if(!ctx)return;
-  if(guidePopup===area&&guideTrigger===t){closeCodingHelp(true);return;}
-  openCodingHelp(area,t,ctx);return;
- }
  if(t.dataset.manualUseBlock){
   const b=data.clauses.find(x=>x.id===t.dataset.manualUseBlock),e=evidence('manual-block-selector');
   if(!e||!b){status('Select the clause words first.');return;}
