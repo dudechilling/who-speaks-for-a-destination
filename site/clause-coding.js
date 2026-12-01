@@ -113,6 +113,7 @@ function sourceFingerprint(id,rs){
   return [b.id,String(v?.source_order??b.source_order??''),String(v?.paragraph_id??b.block_id??''),String(own(v||{},'corrected_text')?(v.corrected_text||b.original_text):b.text)];
  });
  const annotations=rs.slice().sort((a,b)=>a.clause_id.localeCompare(b.clause_id)).map(r=>headers.map(k=>r[k]??''));
+ // The v1.0 editorial edition retains the v0.9 coding rules and completion-signature namespace.
  return hash(JSON.stringify(['codebook-v0.9',blocks,annotations]));
 }
 function pageProgress(id){
@@ -422,7 +423,7 @@ function syncGuidePanel(){
   pane?.remove();
   pane=document.createElement('aside');pane.className='reading-card coding-guide-panel'+(wide?'':' guide-compact');pane.id='coding-guide-panel';pane.setAttribute('aria-label','Coding assistance');
   const content='<div class="reading-scroll"><p class="guide-context-label">Current field</p><h3 class="guide-current-title">Clause boundary</h3><div class="guide-content"></div></div>';
-  pane.innerHTML=wide?'<header><h2>Coding assistance</h2><span>v0.9</span></header>'+content:'<details'+(compactGuideOpen?' open':'')+'><summary>Coding assistance</summary>'+content+'</details>';
+  pane.innerHTML=wide?'<header><h2>Coding assistance</h2><span>v1.0</span></header>'+content:'<details'+(compactGuideOpen?' open':'')+'><summary>Coding assistance</summary>'+content+'</details>';
   const details=pane.querySelector('details');
   if(details)details.addEventListener('toggle',()=>{compactGuideOpen=details.open;});
   panels.append(pane);
@@ -606,7 +607,7 @@ function overview(){
  if(enabled){
   const page=pageProgress(activeSource());
   const summary='<div class="page-coding-progress"><div><b data-page-status="'+page.status+'">'+esc(pageLabels[page.status])+'</b><span>'+page.done+' coded · '+page.rejected+' excluded · '+page.pending+' to review</span></div><div class="page-coding-track" role="progressbar" aria-label="Candidate boundaries reviewed" aria-valuemin="0" aria-valuemax="'+Math.max(1,page.total)+'" aria-valuenow="'+(page.done+page.rejected)+'"><i style="width:'+(page.total?100*(page.done+page.rejected)/page.total:0)+'%"></i></div><button type="button" data-manual-action="page-completion" '+(!page.complete&&!page.canComplete?'disabled':'')+'>'+ (page.complete?'Reopen page':'Confirm page complete')+'</button>'+(!page.complete&&!page.canComplete?'<small>Resolve every proposed boundary before confirming.</small>':'')+'</div>';
-  const out=summary+'<p class="coding-overview-instructions">Select a clause below, or select text in the source to code it. Use Review all in order to revisit existing codes under codebook v0.9.</p><div class="coding-start-actions"><button type="button" class="manual-primary" data-manual-action="review-all" '+(rs.length?'':'disabled')+'>Review all in order</button><button type="button" data-manual-action="use" '+(candidate?'':'disabled')+'>Select text to code</button></div><p class="manual-status" role="status">'+esc(notice)+'</p>';
+  const out=summary+'<p class="coding-overview-instructions">Select a clause below, or select text in the source to code it. Use Review all in order to revisit existing annotations.</p><div class="coding-start-actions"><button type="button" class="manual-primary" data-manual-action="review-all" '+(rs.length?'':'disabled')+'>Review all in order</button><button type="button" data-manual-action="use" '+(candidate?'':'disabled')+'>Select text to code</button></div><p class="manual-status" role="status">'+esc(notice)+'</p>';
   return out+(rs.length?'<h3>Clauses to review</h3><div class="manual-clause-list">'+rs.map((r,i)=>'<button type="button" data-manual-open="'+esc(r.clause_id)+'"><span><b>Clause '+(i+1)+' · </b>'+esc(r.clause_text)+'</span><small>'+esc(coded(r)?label('Process types',r.process_type):proposed(r)?label('Process types',r.process_type)+' · Machine proposed':suggested(r)?'Suggested · uncoded':'Draft')+'</small></button>').join('')+'</div>':'');
  }
  if(!done.length)return '<p class="lm-empty">Not coded yet. Clause analysis will appear once annotations are available.</p>';
@@ -985,7 +986,7 @@ document.addEventListener('click',event=>{
  if(action==='overview'){showOverview();return;}
  if(action==='cancel-boundary'){refresh();focusEditor();return;}
  if(action==='page-completion'){setPageCompletion();return;}
- if(action==='review-all'&&enabled){const first=records()[0];if(first){reviewAll=true;selected=first.clause_id;candidate=null;notice='Reviewing in source order under codebook v0.9.';refresh(true);focusEditor();}return;}
+ if(action==='review-all'&&enabled){const first=records()[0];if(first){reviewAll=true;selected=first.clause_id;candidate=null;notice='Reviewing in source order.';refresh(true);focusEditor();}return;}
  if(!r)return;
  if(action==='save'||action==='save-next'){save(r,action==='save-next');return;}
  if(action==='previous'&&enabled){const rs=records(),i=rs.findIndex(x=>x.clause_id===r.clause_id);if(i>0){selected=rs[i-1].clause_id;notice='';refresh(true);focusEditor();}return;}

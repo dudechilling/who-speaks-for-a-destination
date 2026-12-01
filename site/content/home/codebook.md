@@ -1,22 +1,22 @@
 ---
 title: Codebook
-version: '0.9'
-status: Researcher review pending
+version: '1.0'
+status: Published documentation
 ---
 
 # Codebook
 
-*Version 0.9 — clarifies clause boundaries, adds institutional priorities and represented beneficiaries, and requires explanatory notes for Other. Existing codes and annotations remain unchanged until reviewed. Reconfirm page completion under v0.9.*
+*Version 1.0*
 
-The Language page of this mini-site compares the language used by B.C.'s five independent regional destination management organizations (RDMOs) to describe their work and the people they serve. The aim was to see whether their priorities shifted from economic and industry development toward community development, and whether their language placed more emphasis on residents over time.
+The Language page compared how B.C.'s five independent regional destination management organizations (RDMOs) described their roles, institutional priorities and represented beneficiaries. The research examined whether their language shifted from economic and industry development toward community development, and whether it placed greater emphasis on residents over time.
 
-About pages from 1995–2026 were selected based on their availability through the organizations' websites and archived copies from the Internet Archive's Wayback Machine. If a collected page had no significant changes from the previous available version, only the earlier version was included (e.g., if the wording in 2004 and 2005 was identical, 2004 was kept and 2005 was excluded from the timeline).
+The analysis drew on 23 selected About-page captures dated 1998–2026, retrieved from organizational websites and the Internet Archive's Wayback Machine. The selection rule favoured the earlier capture where successive versions contained no substantive changes.
 
-The pages were divided into clauses and coded using the structure below. Systemic functional linguistics (SFL) helped identify what was happening and who was involved. The coding also identified the priorities and beneficiaries expressed in the text. Critical discourse analysis (CDA) helped examine these changes in their wider context.
+Systemic functional linguistics (SFL) provided the framework for identifying grammatical processes and participants. Additional coding categories captured institutional priorities and represented beneficiaries. Critical discourse analysis (CDA) provided a framework for interpreting the language in its wider institutional and social context.
 
-The intended workflow is for the researcher to code the earliest and latest available About pages for each RDMO, then use reviewed examples to guide any authorized AI proposals for intermediate pages. The researcher will accept, edit or reject proposals. At present, the first reference page is under review. Charts and tables count reviewed annotations; they do not establish complete coverage of every document or independently verify organizational conduct.
+The researcher coded the earliest and latest selected captures for each RDMO. ChatGPT produced machine-proposed annotations for the intermediate captures. The researcher corrected numerous clause boundaries but did not independently review the proposed codes. The published charts and tables included reviewed annotations and populated machine proposals, with their provenance distinguished. Neither the annotations nor their aggregation established actual organizational conduct or outcomes.
 
-The examples below illustrate the categories in a tourism context; they are not quotations or coded findings from the corpus.
+The examples below were constructed for illustration; they were not quotations or findings from the corpus.
 
 ## Coding fields
 
@@ -68,7 +68,7 @@ The examples below illustrate the categories in a tourism context; they are not 
 | `other_role` | Other | A participant with a role outside this list. Example: “We show visitors the region” → review any participant outside the listed roles. |
 | `unclear_role` | Unclear | The participant's role needs further review. Example: “We support development” → review whether development is Goal or Scope. |
 
-Use exact original words for explicit processes and participants. An explicit pronoun is a participant even if its referent appears in an earlier clause. An implicit participant is absent from the selected clause but recoverable from its immediate grammatical or discourse context; record the recoverable identity rather than guessing. An omitted participant is absent and cannot be reliably identified. Keep a program, its administering organization and its members distinct unless the source establishes their relationship. For material agency, classify an abstract or inanimate Actor as Non-social Actor unless the wording represents an identifiable social actor performing the action.
+The participant rules required exact source wording for explicit processes and participants, including pronouns whose referents appeared in earlier clauses. Implicit participants were defined as absent from the selected clause but recoverable from immediate grammatical or discourse context; omitted participants were absent and could not be reliably identified. The rules distinguished programs, administering organizations and members unless the source established their relationship. Abstract or inanimate material Actors fell under Non-social Actor unless the wording represented an identifiable social actor performing the action.
 
 ## Voice
 
@@ -102,7 +102,7 @@ Use exact original words for explicit processes and participants. An explicit pr
 
 ## Beneficiaries and social groups
 
-These categories identify represented beneficiaries and material Actors in separate fields. Destination / region and Natural environment and wildlife are beneficiary-only categories, not social actor groups. Current and future generations may be a social Actor when the grammar assigns them agency. Non-social Actor is an agency-only category. A mentioned group, a grammatical participant or a place is not automatically a beneficiary. Code a beneficiary only if a benefit, support or service is explicitly directed to the group or destination, or the relationship is clearly established by immediate surrounding text. Use Not expressed when no beneficiary is identifiable; use Unclear when the wording expresses a benefit but its recipient remains ambiguous. Record a brief note when contextual recovery or competing interpretations matter. Select the most specific supported group; add multiple groups only if each has its own textual warrant. Do not infer actual economic or social outcomes from promotional claims.
+The framework distinguished represented beneficiaries from material Actors. Destination / region and Natural environment and wildlife were beneficiary-only categories; Non-social Actor was an agency-only category. Current and future generations could be a social Actor where the grammar assigned them agency. Mentioning a group, participant or place did not establish a benefit. The beneficiary rules required an explicit benefit, service or support directed to a group or destination, or a clear relationship in the immediate context. Not expressed denoted an absent beneficiary; Unclear denoted an ambiguous beneficiary. The rules required the most specific supported category, separate textual support for each additional category and a brief evidence note where contextual recovery or competing interpretations mattered. Promotional claims did not establish actual economic or social outcomes.
 
 | ID | Label | Tooltip |
 |---|---|---|
@@ -129,7 +129,7 @@ These categories identify represented beneficiaries and material Actors in separ
 | `discursive_practice` | Discursive practice | Who produced the text, for whom and how is it circulated? Example: Ask whether an About page addresses members or visitors. |
 | `social_practice` | Social practice | Whose interests are foregrounded and what is presented as normal? Example: Examine how an About page frames tourism growth as a shared community goal. |
 
-These dimensions guide interpretation of selected passages rather than adding compulsory clause codes.
+These dimensions guided interpretation of selected passages rather than adding compulsory clause codes.
 
 ## Coding provenance
 
@@ -138,33 +138,35 @@ These dimensions guide interpretation of selected passages rather than adding co
 | `human_original` | Human original | A researcher-initiated annotation, rather than an accepted or edited machine code proposal. This field records annotation origin, not the tools used during coding. Example: the researcher assigns codes to a source clause and later revises them after reviewing the codebook. |
 | `human_accepted` | Human accepted | A machine proposal reviewed and accepted by the researcher. Example: Earl reviewed a proposed process type and kept it. |
 | `human_edited` | Human edited | A machine proposal reviewed and revised by the researcher. Example: Earl changed a proposed beneficiary after review. |
-| `machine_proposed` | Machine proposed | A machine proposal awaiting human review. Example: Codex proposed a process type; Earl has not reviewed it. |
+| `machine_proposed` | Machine proposed | A machine proposal awaiting human review. Example: ChatGPT proposed a process type; the researcher has not reviewed it. |
 
 ## Source scope and supplementary evidence
 
-- Include the substantive, page-specific institutional self-description and service narrative of the selected About-page capture. Exclude recurring site-wide headers, footers, navigation, legal notices and boilerplate from comparative clause counts, irrespective of subject matter or publication year.
-- Retain site-wide land acknowledgements and other relevant footer statements as separately labelled contextual discourse for qualitative CDA. Record their location and organizational attribution. A land acknowledgement incorporated into the substantive page narrative remains eligible under the ordinary clause rules.
-- Retain partner lists, logos, certification labels and similar non-clausal evidence separately for institutional profiles or governance analysis. Record displayed claims and affiliations without treating them as verified relationships, and without inventing grammatical processes. Page-specific prose describing those relationships remains eligible for clause coding.
-- Preserve excluded source material and apply the same scope rule to each RDMO and capture year. Exclude out-of-scope suggestions rather than deleting the original source. Supplementary evidence does not enter the denominator of reviewed clauses.
+The scope rules distinguished the substantive About-page narrative from other material displayed on the website.
 
-*Scope clarification to v0.9; coding fields and category definitions are unchanged.*
+- The primary corpus included page-specific institutional self-description and service narratives. Recurring site-wide headers, footers, navigation, legal notices and boilerplate were outside the comparative clause counts, irrespective of subject matter or year.
+- The rules treated site-wide land acknowledgements and other relevant footer statements as contextual discourse for qualitative CDA, with separate source location and organizational attribution. Land acknowledgements incorporated into the substantive page narrative remained eligible under the ordinary clause rules.
+- Partner lists, logos, certification labels and similar non-clausal material were supplementary institutional evidence. The rules distinguished displayed claims and affiliations from verified relationships. Page-specific prose describing these relationships remained eligible for coding.
+- Excluded source material was preserved separately from eligible clauses. The same scope rules applied across RDMOs and years. Supplementary evidence was outside the analytical denominators.
 
 ## Clause boundary and review rules
 
 ### Clause boundaries
 
-- Code one distinct grammatical process per clause, including relevant auxiliaries and non-finite markers. Separate coordinated, dependent and eligible embedded processes. Recover shared participants from context rather than extending selections unnecessarily.
-- Prefer non-overlapping contiguous selections. Example: separate “We seek” from “to improve services”. Retain their relationship through source context rather than duplicating text or inventing a participant.
-- Permit overlap only when an embedded clause interrupts the main clause and a contiguous selection cannot retain its process and explicit participants otherwise. Example: in “Our plan, developed by members, is evolving”, select the full sentence for “is evolving” and the nested clause “developed by members”. Explain the necessary overlap in the evidence note. Never code the same process twice.
-- Include finite and non-finite processes when they express a distinct eligible institutional action, relationship or objective. Retain context for attribution, modality and negation. Nominalizations and fixed temporal expressions do not automatically qualify. Embedded clauses retained solely as participants are not automatically coded again; apply the same eligibility rule across years.
+- The unit of analysis was one distinct grammatical process per clause, including relevant auxiliaries and non-finite markers. Coordinated, dependent and eligible embedded processes were treated separately, with shared participants recoverable from context.
+- The rules favoured non-overlapping contiguous selections. For example, “We seek” and “to improve services” formed separate selections whose relationship remained recoverable from the source.
+- The rules permitted overlap only when an embedded clause interrupted the main clause and no contiguous selection could otherwise retain its process and explicit participants. In “Our plan, developed by members, is evolving”, the full sentence could represent “is evolving” and the nested selection “developed by members”. Such overlap required an evidence note; duplicate coding of a process was prohibited.
+- Finite and non-finite processes were eligible when they expressed distinct institutional actions, relationships or objectives. Attribution, modality and negation remained relevant. Nominalizations, fixed temporal expressions and embedded clauses functioning solely as participants did not automatically qualify.
+
 ### Classification and context
 
-- Code priorities and beneficiaries per process; do not automatically inherit neighbouring categories. Contextual recovery requires a clear textual link. Use Other only for an expressed concept outside the available categories, with an explanatory note. Use Not expressed for absence and Unclear for genuine uncertainty.
-- A heading, list stem or fragment without a process is not independently coded as a clause. If a stem contains a process, evaluate it separately; retain the link to its list or complement. Do not invent a missing process or participant.
-- Keep geographical circumstances separate from grammatical participants. In the absence of a dedicated circumstance field, retain these words in the source and do not force a participant code. A place can be a participant if the grammar genuinely assigns it a participant role.
+- Priority and beneficiary classifications applied to individual processes. Contextual recovery required a clear textual link rather than automatic inheritance from neighbouring clauses. Other required an explanatory note; Not expressed denoted absence, and Unclear denoted genuine uncertainty.
+- Headings, list stems and fragments without a grammatical process were not independent clauses. Stems containing a process were eligible, with the relationship to the list or complement retained. The rules prohibited invented processes or participants.
+- The rules distinguished geographical circumstances from grammatical participants. Circumstantial wording remained in the source because the framework lacked a dedicated circumstance field. Places could be participants where the grammar assigned them a participant role.
+
 ### Review and comparisons
 
-- Resolve each candidate boundary by coding, adjustment or explicit exclusion. Review the whole source for eligible omitted clauses before confirming completion. A suggested boundary is not an established clause.
-- For comparisons, distinguish reviewed clause counts from page completion. Use the number of reviewed clauses as the denominator, and remember priorities and beneficiaries may have multiple codes per clause. A partial page is not a complete representation of its period.
-- Re-review the reference page using these rules before applying them to other periods. Save material coding uncertainty or contextual justification in the evidence note. A note is required for Other, including Other participant roles or Actor groups, and necessary overlapping boundaries. Preserve the original workbook and record AI-assisted rule development and review in the project disclosure.
+- The review procedure required coding, adjusting or excluding candidate boundaries and checking the source for omitted clauses before confirming page completion. A suggested boundary alone did not constitute an established clause.
+- The published comparisons distinguished reviewed annotations from unreviewed machine proposals. Populated annotations contributed to the analytical denominator; incomplete drafts, rejected boundaries and supplementary evidence did not. Priorities and beneficiaries could carry multiple codes per clause, so percentages could exceed 100% in aggregate. A partial page did not establish complete representation of its period.
+- Evidence notes documented material uncertainty and contextual justification. The rules required notes for Other, including other participant roles and Actor groups, and for necessary overlapping boundaries. The machine-proposed annotations remained provisional despite the boundary corrections and consolidation of the codebook.
 
