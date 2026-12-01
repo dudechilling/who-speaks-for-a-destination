@@ -1,9 +1,20 @@
-Editorial placeholder — final copy will follow verification of relevant historical and current sources.
+The Cariboo Chilcotin Coast Tourism Association (CCCTA) traces its history to 1962, making it one of B.C.'s longest-established regional tourism organizations.
 
-The Cariboo Chilcotin Coast profile will compare how the regional association presents its mandate, activities, responsibilities and intended beneficiaries in the earliest eligible About-page capture and in its contemporary wording. Differences in names and presentation will be documented rather than treated as incidental. The final narrative will examine how the organization describes business interests, visitor experience, regional communities and destination management, using direct source citations for every substantive claim.
+In 2001, operating as the Cariboo Tourism Association, it described itself as a non-profit organization responsible for promoting tourism growth in partnership with Tourism British Columbia. Approximately 300 tourism businesses supported the association through its membership program, known as the Cariboo Country Club.
 
-A second layer will examine board composition for the periods supported by available records. The dataset will distinguish an individual's director role from their employer, professional association and any stated geographic or community constituency. A role or affiliation can suggest a perspective but cannot establish personal motives, actual influence or who ultimately benefited. The public profile will therefore separate the evidence of formal governance from interpretive claims about representation.
+In 2017, the Cariboo Chilcotin Coast Tourism Marketing Association (CCCTMA) was incorporated as a separate non-profit society. The two associations operate under the Cariboo Chilcotin Coast Tourism identity, with distinct responsibilities for development, sustainability and consumer marketing.
 
-Only documented capture years will be compared. A historical page cannot establish continuous terminology or continuous board tenure between the two observations. The future final profile will make these limitations legible while providing a concise account of organizational self-description and governance change. Until then, this text remains a guide to the intended evidence rather than a research conclusion.
+The organization's contemporary language reflects this expanded mandate. General stewardship appears in 10 of the 28 coded clauses in 2026, compared with none of the 10 clauses coded in 2001. Residents, communities and government emerge as explicitly represented beneficiaries.
 
-[Visit the current Cariboo Chilcotin Coast Tourism Association industry website](https://industry.landwithoutlimits.com/)
+Particularly noteworthy are the organization's separate pledges to industry stakeholders and government partners. It positions itself as both an advocate for tourism businesses and a provider of industry intelligence and advice to government.
+
+While CCCT's contemporary vision encompasses broader community and environmental interests, the tourism industry remains its most frequently identified beneficiary.
+
+## Sources
+
+- [CCCTA — Celebrating 60 Years](https://industry.landwithoutlimits.com/news/celebrating-60-years-at-november-agm/)
+- [Cariboo Tourism Association — archived About page (March 9, 2001)](https://web.archive.org/web/20010309220434id_/http://www.landwithoutlimits.com/about-cta.html)
+- [CCCTMA — 2023–24 audited financial statements](https://industry.landwithoutlimits.com/resources/uploads/2025/09/CCCTMA-Finance-Report-FY2023-2024-year-ended-March-31-2024.pdf)
+- [Cariboo Chilcotin Coast Tourism — Who We Are](https://industry.landwithoutlimits.com/about-us/about-cariboo-chilcotin-coast-tourism/)
+
+[Visit the current Cariboo Chilcotin Coast Tourism website](https://industry.landwithoutlimits.com/)
