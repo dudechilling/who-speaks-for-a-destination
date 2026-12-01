@@ -144,11 +144,19 @@
   }
   function govObservationDetail(model,year){
     const s=model.samples.find(r=>r.year===year);
-    if(!s)return '<p class="gov-empty">No sampled years are available for this region.</p>';
+    if(!s)return '<p class="gov-empty">No sampled years for this region.</p>';
     const date=s.snapshot?.board_observation_date;
-    const heading='<div class="gov-area-detail-heading"><strong>'+s.year+' · '+(s.available?s.n+' listed':'Unavailable')+'</strong>'+(date?'<span>Board observation: '+esc(date)+'</span>':'')+(s.warning&&s.warning!=='Unavailable'?'<span class="gov-coverage">'+esc(s.warning)+'</span>':'')+'<button type="button" class="panel-action" data-gov-open-roster="'+s.year+'">Open roster ↗</button></div>';
-    if(!s.available)return heading+'<p class="gov-area-no-data">No qualifying board roster was recovered for this sample.</p>';
-    return heading+'<div class="gov-area-values">'+s.bands.map(b=>'<span data-gov-detail-category="'+esc(b.label)+'" data-count="'+b.count+'"><i style="background:'+b.color+'" aria-hidden="true"></i>'+esc(b.label)+' <b>'+b.count+'/'+s.n+' ('+Math.round(b.share)+'%)</b></span>').join('')+'</div>';
+    const heading='<div class="gov-area-detail-heading"><strong>'+s.year+' <span>· '+(s.available?s.n+' listed':'No roster')+'</span></strong>'+(date?'<span class="gov-observation-date">Board observed '+esc(date)+'</span>':'')+(s.warning&&s.warning!=='Unavailable'?'<span class="gov-coverage">'+esc(s.warning)+'</span>':'')+'<button type="button" class="panel-action" data-gov-open-roster="'+s.year+'">View roster ↗</button></div>';
+    // The same legend explains colour and reports the selected observation.
+    // Unavailable observations retain the category key but never show zero.
+    const values=model.categories.map(c=>{
+      const band=s.bands.find(b=>b.label===c.label);
+      const count=band?.count,share=band?Math.round(band.share)+'%':'';
+      const primary=band?(model.measure==='share'?share:String(count)):'—';
+      const secondary=band?(model.measure==='share'?count+'/'+s.n:share):'';
+      return '<div class="gov-legend-entry" data-gov-detail-category="'+esc(c.label)+'"'+(band?' data-count="'+count+'"':'')+'><span class="gov-legend-name"><i style="background:'+c.color+'" aria-hidden="true"></i>'+esc(c.label)+'</span><span class="gov-legend-number"><b>'+primary+'</b>'+(secondary?'<span>'+secondary+'</span>':'')+'</span></div>';
+    }).join('');
+    return heading+'<div class="gov-area-legend" aria-label="Affiliations in the selected observation">'+values+'</div>'+(!s.available?'<p class="gov-area-no-data">No qualifying board roster was recovered for this sample.</p>':'');
   }
   function govAreaChart(g,org){
     const model=governanceComposition(g,state.region,governanceMeasure);
@@ -157,7 +165,7 @@
     const {samples,categories,spans,max,measure}=model;
     const fmt=n=>Number(n.toFixed(4)),y=v=>fmt(400*(1-v/max));
     const tickValues=Array.from({length:5},(_,i)=>max*i/4);
-    const title=esc(org+' · Affiliation composition');
+    const title='Affiliation composition';
     let svg='<svg class="gov-area-svg" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true">';
     for(const tick of tickValues)svg+='<line class="gov-area-grid" x1="0" x2="1000" y1="'+y(tick)+'" y2="'+y(tick)+'" vector-effect="non-scaling-stroke"/>';
     for(const {a,b} of spans){
@@ -188,15 +196,13 @@
       if(labelled.every(a=>Math.abs(a.x-s.x)>=64))labelled.push(s);
     }
     const axis=labelled.map(s=>'<span class="gov-area-year-label'+(s===samples[0]||s===samples.at(-1)?' gov-axis-end':'')+'" style="left:'+s.x/10+'%">'+s.year+'</span>').join('');
-    const legend=categories.map(c=>'<span><i style="background:'+c.color+'" aria-hidden="true"></i>'+esc(c.label)+'</span>').join('');
     const years=samples.map(s=>'<button type="button" data-gov-sample="'+s.year+'" data-available="'+s.available+'" aria-pressed="'+(s.year===state.year)+'" aria-label="'+s.year+' · '+(s.available?s.n+' listed':'Unavailable')+(s.warning&&s.warning!=='Unavailable'?' · '+esc(s.warning):'')+'">'+s.year+(!s.available?' <small>no roster</small>':s.warning?' <small>*</small>':'')+'</button>').join('');
     const plot=samples.some(s=>s.available)?'<div class="gov-area-chart" aria-label="Stacked composition by sampled year"><div class="gov-area-y-axis" aria-hidden="true">'+tickValues.map(t=>'<span style="top:'+100*(1-t/max)+'%">'+t+(measure==='share'?'%':'')+'</span>').join('')+'</div><div class="gov-area-plot">'+svg+'</div><div class="gov-area-x-axis" aria-hidden="true">'+axis+'</div></div>':'<p class="gov-area-no-data">No documented roster compositions are available for this region.</p>';
     return '<div class="governance-layout gov-area-layout">'+
       '<section class="gov-area-panel" aria-label="Governance composition over time"><div class="gov-area-header"><div><h2>'+title+'</h2><span>'+ (measure==='share'?'Share of listed board members':'Number of listed board members')+'</span></div><div class="trend-measures gov-area-measures" role="group" aria-label="Composition measure">'+[['share','Share'],['count','Count']].map(([id,label])=>'<button type="button" data-gov-measure="'+id+'" aria-pressed="'+(measure===id)+'">'+label+'</button>').join('')+'</div></div>'+
-      '<div class="gov-area-legend" aria-label="Affiliation categories">'+legend+'</div>'+plot+
-      '<div class="gov-area-samples" role="group" aria-label="Select a sampled year"><span>Samples</span>'+years+'</div>'+
-      '<div class="gov-area-detail" aria-live="polite" data-detail-year="'+esc(state.year??'')+'">'+govObservationDetail(model,state.year)+'</div></section>'+
-      '<div class="board-footnote gov-footer"><p class="gov-area-note">Solid stacks show reported observations. Muted bands interpolate between available samples; gaps indicate unavailable rosters. * Qualified or conflicting source list.</p><div class="gov-footer-links"><button type="button" class="panel-action" data-open-sources>Source register ↗</button></div>'+govDisclosure(g)+'</div></div>';
+      '<div class="gov-area-detail" aria-live="polite" data-detail-year="'+esc(state.year??'')+'">'+govObservationDetail(model,state.year)+'</div>'+plot+
+      '<div class="gov-area-samples" role="group" aria-label="Select a sampled year">'+years+'</div></section>'+
+      '<div class="board-footnote gov-footer"><p class="gov-area-note">Solid stacks mark observations; shaded bands interpolate. Gaps indicate missing rosters; * flags qualified lists. <button type="button" class="panel-action" data-open-sources>Source register ↗</button></p>'+govDisclosure(g)+'</div></div>';
   }
   function selectGovSample(year){
     if(state.route!=='governance'||governanceView!=='composition'||!governanceChartModel?.samples.some(s=>s.year===year))return;

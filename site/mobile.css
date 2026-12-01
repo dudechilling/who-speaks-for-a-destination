@@ -1082,16 +1082,21 @@
 .gov-area-header>div:first-child>span{font-size:12px;color:#526b50}
 .gov-area-measures button,.gov-area-samples button{font:600 12px/1.3 var(--sans);cursor:pointer;border:1px solid #81987c;border-radius:3px;background:#edf2e6;color:#294735;padding:5px 10px}
 .gov-area-measures button[aria-pressed=true],.gov-area-samples button[aria-pressed=true]{background:#365f43;color:#fff;border-color:#365f43}
-.gov-area-legend{display:flex;flex:none;flex-wrap:wrap;gap:5px 15px;font:12px/1.35 var(--sans)}
-.gov-area-legend span,.gov-area-values>span{display:inline-flex;gap:5px;align-items:baseline;max-width:100%}
-.gov-area-legend i,.gov-area-values i{display:inline-block;width:9px;height:9px;border-radius:2px;flex:none}
+.gov-area-legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 22px;font:12px/1.35 var(--sans)}
+.gov-legend-entry{display:flex;align-items:baseline;justify-content:space-between;gap:7px;min-width:0}
+.gov-legend-name{display:flex;align-items:baseline;gap:6px;min-width:0;overflow-wrap:break-word}
+.gov-area-legend i{display:inline-block;width:9px;height:9px;border-radius:2px;flex:none}
+.gov-legend-number{display:flex;align-items:baseline;justify-content:flex-end;gap:8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.gov-legend-number b{min-width:25px;text-align:right;font-weight:650}
+.gov-legend-number>span{min-width:31px;text-align:right;color:#526b50}
+.gov-area-legend .gov-legend-entry[data-count="0"] .gov-legend-number{opacity:.65}
 .gov-area-chart{display:grid;grid-template-columns:37px minmax(0,1fr);grid-template-rows:minmax(180px,1fr) 18px;column-gap:7px;row-gap:4px;padding:10px 0 0;flex:1 1 230px;min-width:0;min-height:212px}
 .gov-area-y-axis{position:relative;font:11px/1 var(--sans);color:#49664d}
 .gov-area-y-axis span{position:absolute;right:0;transform:translateY(-50%);white-space:nowrap}
 .gov-area-plot{position:relative;min-width:0;min-height:0;background:#f3f5eb;border:1px solid #c0cdb8}
 .gov-area-svg{display:block;width:100%;height:100%;min-width:0}
 .gov-area-grid{stroke:#c7d4c1;stroke-width:1}
-.gov-area-interpolated{fill-opacity:.47;stroke:none}
+.gov-area-interpolated{fill-opacity:.64;stroke:#edf1e3;stroke-width:.7;vector-effect:non-scaling-stroke}
 .gov-area-observation-line{stroke:#7e947d;stroke-width:.7;stroke-dasharray:3 3}
 .gov-area-marker[data-available=false] .gov-area-observation-line{stroke:#8c7764;stroke-dasharray:4 5}
 .gov-area-marker[data-gov-active=true] .gov-area-observation-line{stroke:#294735;stroke-width:2;stroke-dasharray:none}
@@ -1099,16 +1104,17 @@
 [data-gov-plot-year]{cursor:pointer}
 .gov-area-x-axis{grid-column:2;position:relative;font:11px/1 var(--sans);color:#49664d}
 .gov-area-year-label{position:absolute;transform:translateX(-50%);white-space:nowrap}
-.gov-area-samples{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:12px}
-.gov-area-samples>span{font-weight:650;margin-right:4px}
+.gov-area-samples{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px;font-size:12px}
 .gov-area-samples button[data-available=false]:not([aria-pressed=true]){border-style:dashed}
 .gov-area-samples small{font-size:10px}
-.gov-area-detail{border-top:1px solid #c4d0b9;padding-top:8px;min-height:85px}
-.gov-area-detail-heading{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;font-size:12px}
-.gov-area-detail-heading strong{font-size:14px}
+.gov-area-detail{flex:none;border-top:1px solid #c4d0b9;padding:7px 0 0;min-width:0}
+.gov-area-detail-heading{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;font-size:12px;margin-bottom:6px}
+.gov-area-detail-heading strong{font-size:14px;white-space:nowrap}
+.gov-area-detail-heading strong span{font-weight:500}
+.gov-observation-date{color:#526b50}
 .gov-area-detail-heading button{margin-left:auto;font-size:12px}
-.gov-area-values{display:flex;flex-wrap:wrap;gap:5px 14px;margin:6px 0 0;font-size:12px;line-height:1.35}
-.gov-area-values b{font-weight:650;font-variant-numeric:tabular-nums}
+.gov-area-note button{margin-left:6px;white-space:nowrap;font:inherit}
+.gov-area-layout .gov-disclosure{margin:0}
 .gov-area-note,.gov-area-no-data{margin:0 0 5px;font-size:12px;line-height:1.4;color:#405c43}
 .gov-area-no-data{margin:6px 0}
 .gov-area-layout button:focus-visible,.gov-view-switch button:focus-visible{outline:2px solid #93513c;outline-offset:2px}
@@ -1120,8 +1126,15 @@
  .gov-area-chart{flex:none;height:248px;grid-template-rows:minmax(180px,1fr) 18px}
  .gov-area-measures button,.gov-area-samples button{min-height:40px}
  .gov-area-detail-heading button{min-height:40px}
- .gov-area-legend,.gov-area-values{gap:6px 10px;font-size:11px}
+ .gov-area-legend{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;font-size:12px}
  .gov-area-year-label:not(.gov-axis-end){display:none}
+}
+@media(max-width:560px){
+ .gov-area-legend{grid-template-columns:minmax(0,1fr);gap:4px}
+ .gov-area-detail-heading button{margin-left:0}
+}
+@media(min-width:821px) and (max-width:1150px){
+ .gov-area-legend{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px}
 }
 
 /* Separate the mobile roster year buttons from the enlarged slider hit area. */
