@@ -42,10 +42,23 @@ test('Source-by-source workbook preserves source blocks, reviewed annotations an
  assert.equal(new Set(suggestions.map(r=>r.clause_id)).size,suggestions.length);
  assert.deepEqual([...new Set(suggestions.map(r=>r.source_id))].sort(),[...index.map(r=>r.source_id)].sort());
  const blocks=new Map(index.flatMap(d=>rows(d.worksheet).map(r=>[r.block_id,r])));
+ const headingProposal=suggestions.find(r=>r.clause_id==='TO-2009-04-B005:11:73');
+ assert.ok(headingProposal);
+ assert.equal(blocks.get(headingProposal.block_id).block_kind,'heading');
+ assert.equal(headingProposal.process,'WILL NEED TO REGISTER');
+ assert.equal(headingProposal.coding_provenance,'machine_proposed');
+ assert.equal(headingProposal.coding_review_status,'suggested');
  for(const r of suggestions){
   const b=blocks.get(r.block_id);
-  assert.ok(b&&b.source_id===r.source_id&&b.block_kind!=='heading');
+  assert.ok(b&&b.source_id===r.source_id,r.clause_id+' source block');
   assert.equal((b.corrected_text||b.original_text).trim().slice(r.start_offset,r.end_offset),r.clause_text);
+  // Source layout is not a grammatical classification. Codebook v0.9
+  // excludes headings without a process, not full clauses in heading blocks.
+  if(b.block_kind==='heading'&&r.boundary_review_status!=='rejected'){
+   assert.ok(r.process_type&&r.process,r.clause_id+' heading needs a grammatical process');
+   assert.ok(Number.isInteger(r.process_start)&&Number.isInteger(r.process_end)&&r.process_start>=0&&r.process_end>r.process_start&&r.process_end<=r.clause_text.length);
+   assert.equal(r.clause_text.slice(r.process_start,r.process_end),r.process);
+  }
   if(r.coding_review_status==='suggested'){
    assert.equal(r.boundary_provenance,'machine_proposed');
    assert.equal(r.boundary_review_status,'unreviewed');

@@ -6,7 +6,6 @@ corpus/derived/
 # Office artifacts and local state.
 *.docx
 *.xlsx
-!RDMO_about_coding.xlsx
 ~$*
 __pycache__/
 *.pyc
