@@ -1147,3 +1147,8 @@
  .guide-compact details>summary{padding:5px 0}
 }
 @media(max-width:360px){.trend-legend{grid-template-columns:minmax(0,1fr)}}
+
+/* Distinct visual status for populated but unreviewed annotations. */
+.analysis-provisional{margin:0 0 8px;padding:5px 7px;border-left:2px solid #a87945;color:#785330;font:600 12px/1.4 var(--sans)}
+.trend-status-proposed{fill:#b28c59;stroke:#795b38;stroke-width:.8}
+.trend-status-key .trend-key-proposed{border-radius:1px;background:#b28c59;border:1px solid #795b38}

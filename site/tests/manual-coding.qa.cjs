@@ -444,5 +444,46 @@ const out=process.env.CLAUSE_QA_DIR||'/tmp';
  assert.equal(await m.evaluate(()=>document.documentElement.scrollWidth),390);
  await m.screenshot({path:path.join(out,'manual-coding-mobile.png')});
  await imported.close();fs.unlinkSync(exportPath);
+
+ // Import a populated proposal without changing researcher-review status.
+ const proposedCtx=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true});
+ await useFixture(proposedCtx);
+ const pp=await proposedCtx.newPage();pp.setDefaultTimeout(12000);
+ await pp.goto(base+'/#language');await pp.locator('.reading-flow').waitFor();
+ const bytes=await pp.evaluate(async()=>{
+  const url=performance.getEntriesByType('resource').map(e=>e.name).find(u=>/\/data\/language(?:\.[a-f0-9]+)?\.xlsx(?:\?|$)/.test(u));
+  if(!url)throw Error('Language workbook resource missing');
+  const w=XLSX.read(await (await fetch(url)).arrayBuffer(),{type:'array'});
+  const legacy=LanguageWorkbook.unpack(XLSX,w);
+  const sh=legacy.Sheets.Clauses,rows=XLSX.utils.sheet_to_json(sh,{defval:''});
+  const sample=rows.filter(r=>r.source_id==='VI-2002-01'&&r.coding_review_status==='coded');
+  if(!sample.length)throw Error('No reviewed sample to create proposal fixture');
+  for(const r of sample){r.coding_provenance='machine_proposed';r.coding_review_status='suggested';r.boundary_review_status='unreviewed';}
+  legacy.Sheets.Clauses=XLSX.utils.json_to_sheet(rows);
+  return Array.from(new Uint8Array(XLSX.write(legacy,{bookType:'xlsx',type:'array'})));
+ });
+ await pp.locator('.reading-workbook-details summary').click();
+ await pp.locator('#language-import').setInputFiles({name:'proposal-test-only.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(bytes)});
+ await pp.locator('[data-region="island"]').first().click();
+ await pp.locator('[data-year="2002"]').first().click();
+ await pp.locator('.analysis-provisional').waitFor();
+ assert.match(await pp.locator('.analysis-provisional').innerText(),/machine-proposed/);
+ await pp.locator('.reading-about [data-manual-clause]').first().click();
+ assert.match(await pp.locator('.analysis-provisional').innerText(),/not researcher-reviewed/);
+ await pp.locator('[data-language-view="table"]').click();
+ const proposedHeader=pp.locator('th:has([data-comparison-header="2002"])');
+ assert.match(await proposedHeader.locator('.comparison-sample').innerText(),/machine-proposed/);
+ assert.ok(await pp.locator('.comparison-group').first().locator('td:first-of-type.comparison-value').count()>0);
+ await pp.locator('[data-language-view="trends"]').click();
+ await pp.locator('[data-trend-year="2002"][data-capture-status="proposed"]').waitFor();
+ await pp.locator('[data-trend-point][aria-label^="2002"]').first().focus();
+ assert.match(await pp.locator('.trend-tooltip').innerText(),/annotated/);
+ assert.match(await pp.locator('.trend-tooltip').innerText(),/unverified proposals/);
+ await pp.locator('[data-language-view="timeline"]').click();
+ await pp.locator('.reading-workbook-details summary').click();await pp.locator('[data-manual-mode]').click();
+ assert.match(await pp.locator('.page-coding-progress').innerText(),/0 coded/);
+ await proposedCtx.close();
+ console.log('POPULATED MACHINE PROPOSAL QA PASS');
+
  assert.deepEqual(errors,[]);console.log('MANUAL_CODING_QA PASS');
  }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});

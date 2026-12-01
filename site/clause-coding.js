@@ -1,4 +1,4 @@
-/* Researcher-owned annotations. Suggested boundaries remain uncoded pending review. */
+/* Researcher-owned annotations and explicitly provisional machine codes. */
 'use strict';
 (() => {
 const fields=['process_type','process','participants','voice','institutional_priority','represented_beneficiary'];
@@ -87,6 +87,18 @@ const primary=b=>!!b&&readingSourceScope(b)==='primary';
 const eligible=r=>primary(blockFor(r));
 const reviewedCode=r=>!excluded(r)&&r.coding_review_status==='coded'&&['human_original','human_accepted','human_edited'].includes(r.coding_provenance);
 const coded=r=>eligible(r)&&reviewedCode(r);
+// A filled machine annotation is evidence for provisional display only.
+// Boundary-only suggestions and incomplete drafts must never enter a denominator.
+const proposedCode=r=>!excluded(r)&&suggested(r)&&r.coding_provenance==='machine_proposed'&&
+ !!entry('Process types',r.process_type)&&!!r.process&&Number.isInteger(r.process_start)&&Number.isInteger(r.process_end)&&r.process_end>r.process_start&&r.clause_text.slice(r.process_start,r.process_end)===r.process&&
+ r.participants.length>0&&!!entry('Voice',r.voice)&&r.institutional_priority.length>0&&r.represented_beneficiary.length>0&&
+ r.institutional_priority.every(k=>entry('Institutional priorities',k))&&r.represented_beneficiary.every(k=>entry('Beneficiaries and social groups',k));
+const proposed=r=>eligible(r)&&proposedCode(r);
+const analyzable=r=>coded(r)||proposed(r);
+const annotationLabel=rs=>{
+ const reviewed=rs.filter(coded).length,machine=rs.filter(proposed).length;
+ return machine?(reviewed?reviewed+' reviewed · '+machine+' proposed':machine+' machine-proposed'):reviewed?reviewed+' reviewed':'Not coded';
+};
 const sourceRecords=id=>all().filter(r=>r.source_id===id&&eligible(r));
 const scopeAnnotationCount=b=>all().filter(r=>r.source_id===b.source&&r.block_id===b.id&&reviewedCode(r)).length;
 const activeSource=()=>readingRecords(state.region,state.year).sources[0]?.id;
@@ -167,7 +179,7 @@ function exportStarted(){
  w.lastExport=localDelta().signature;
  store(w);updateWorkflowStatus();
 }
-const current=()=>records().find(r=>r.clause_id===selected&&(enabled||coded(r)));
+const current=()=>records().find(r=>r.clause_id===selected&&(enabled||analyzable(r)));
 function rangeFor(b,a,z){
  if(!primary(b))return null;
  const t=txt(b);while(a<z&&/\s/.test(t[a]))a++;while(z>a&&/\s/.test(t[z-1]))z--;
@@ -236,11 +248,11 @@ function inlineListStarts(b,t,start,end){
 function blockMarkup(b,visible){
  if(!primary(b))return esc(visible);
  const t=txt(b),start=t.indexOf(visible);if(start<0)return esc(visible);
- const end=start+visible.length,rs=all().filter(r=>r.block_id===b.id&&r.source_id===b.source&&!excluded(r)&&(enabled||coded(r)));
+ const end=start+visible.length,rs=all().filter(r=>r.block_id===b.id&&r.source_id===b.source&&!excluded(r)&&(enabled||analyzable(r)));
  const limit=x=>Math.max(start,Math.min(end,x));
- const selectedRecord=!enabled?rs.find(r=>r.clause_id===selected&&coded(r)):null;
+ const selectedRecord=!enabled?rs.find(r=>r.clause_id===selected&&analyzable(r)):null;
  const grammar=selectedRecord?grammaticalSpans(selectedRecord):[];
- const endpoints=r=>[r.start_offset,r.end_offset,...(!enabled&&coded(r)&&lens==='process_type'&&Number.isInteger(r.process_start)&&Number.isInteger(r.process_end)?[r.start_offset+r.process_start,r.start_offset+r.process_end]:[]),...(r===selectedRecord?grammar.flatMap(x=>[x.start,x.end]):[])];
+ const endpoints=r=>[r.start_offset,r.end_offset,...(!enabled&&analyzable(r)&&lens==='process_type'&&Number.isInteger(r.process_start)&&Number.isInteger(r.process_end)?[r.start_offset+r.process_start,r.start_offset+r.process_end]:[]),...(r===selectedRecord?grammar.flatMap(x=>[x.start,x.end]):[])];
  const listStarts=inlineListStarts(b,t,start,end);
  const pts=[...new Set([start,end,...listStarts,...rs.flatMap(r=>endpoints(r).map(limit))])].sort((a,b)=>a-b);
  let out='';
@@ -250,7 +262,7 @@ function blockMarkup(b,visible){
   const matching=lensFilter?cover.filter(r=>categories(r,lens).includes(lensFilter)):cover;
   const r=pick||matching.slice().sort((x,y)=>(x.end_offset-x.start_offset)-(y.end_offset-y.start_offset))[0]||cover.slice().sort((x,y)=>(x.end_offset-x.start_offset)-(y.end_offset-y.start_offset))[0];
   let keys=[];
-  if(r&&!enabled&&!selected&&coded(r)){
+  if(r&&!enabled&&!selected&&analyzable(r)){
    const inProcess=lens!=='process_type'||(Number.isInteger(r.process_start)&&Number.isInteger(r.process_end)&&a>=r.start_offset+r.process_start&&z<=r.start_offset+r.process_end);
    if(inProcess)keys=categories(r,lens).filter(k=>!lensFilter||k===lensFilter);
   }
@@ -268,7 +280,7 @@ function blockMarkup(b,visible){
 function lensToolbar(){
  const header=document.querySelector('.reading-language .reading-about>header');if(!header)return;
  let bar=header.parentElement.querySelector('.manual-lens-toolbar');
- if(enabled||!records().some(coded)){bar?.remove();return;}
+ if(enabled||!records().some(analyzable)){bar?.remove();return;}
  if(!bar){bar=document.createElement('div');bar.className='manual-lens-toolbar';header.after(bar);}
  bar.innerHTML='<div class="manual-lens-buttons" role="group" aria-label="Source annotation lens">'+dimensions.map(([id,,,name])=>'<button type="button" data-manual-lens="'+id+'" aria-pressed="'+(lens===id)+'">'+name+'</button>').join('')+(lensFilter?'<button type="button" class="manual-clear-filter" data-manual-clear>Clear filter</button>':'')+'</div>';
 }
@@ -579,33 +591,33 @@ function readout(r){
  const overlapping=records().filter(x=>coded(x)&&x.clause_id!==r.clause_id&&x.block_id===r.block_id&&x.start_offset<r.end_offset&&x.end_offset>r.start_offset);
  const related=overlapping.length?'<details class="analysis-related"><summary>Overlapping clauses ('+overlapping.length+')</summary>'+overlapping.map(x=>'<button type="button" data-manual-open="'+esc(x.clause_id)+'">'+esc(x.clause_text)+'</button>').join('')+'</details>':'';
  const parts=p.map(x=>'<div class="participant-evidence"><b><i class="grammar-swatch" aria-hidden="true" style="background:'+roleHue(x.role)+'"></i>'+esc(label('Participant roles',x.role))+'</b><span>'+esc(x.words||x.presence)+(x.presence==='explicit'?'':' <small>('+esc(x.presence)+')</small>')+(x.group?' <small>· '+esc(label('Beneficiaries and social groups',x.group))+'</small>':'')+'</span></div>').join('');
- return '<div class="manual-editor manual-reading-detail">'+
+ return '<div class="manual-editor manual-reading-detail">'+(proposed(r)?'<p class="analysis-provisional">Machine proposed · not researcher-reviewed</p>':'')+
  '<section class="analysis-dimension"><h3>Represented beneficiary</h3><div class="analysis-chips">'+chips('represented_beneficiary','Beneficiaries and social groups')+'</div></section>'+
  '<section class="analysis-dimension"><h3>Institutional priority</h3><div class="analysis-chips">'+chips('institutional_priority','Institutional priorities')+'</div></section>'+
  '<section class="analysis-grammar"><h3>Grammatical structure</h3><dl class="manual-read"><div><dt>Process type</dt><dd><span class="analysis-chip" style="--analysis-colour:'+hue(r.process_type)+'">'+esc(label('Process types',r.process_type))+'</span></dd></div><div><dt>Process</dt><dd>'+esc(r.process)+'</dd></div><div><dt>Voice</dt><dd>'+esc(label('Voice',r.voice))+'</dd></div></dl>'+
  '<h4>Participants</h4>'+parts+'</section><p class="manual-provenance">'+esc(label('Coding provenance',r.coding_provenance))+'</p>'+(r.coding_review_note?'<p class="analysis-review-note">'+esc(r.coding_review_note)+'</p>':'')+related+'</div>';
 }
 function counts(rs,k){
- const m=Object.create(null);for(const r of rs.filter(coded))for(const v of categories(r,k))m[v]=(m[v]||0)+1;
+ const m=Object.create(null);for(const r of rs.filter(analyzable))for(const v of categories(r,k))m[v]=(m[v]||0)+1;
  return m;
 }
 function overview(){
- const rs=records(),done=rs.filter(coded);
+ const rs=records(),done=rs.filter(analyzable);
  if(enabled){
   const page=pageProgress(activeSource());
   const summary='<div class="page-coding-progress"><div><b data-page-status="'+page.status+'">'+esc(pageLabels[page.status])+'</b><span>'+page.done+' coded · '+page.rejected+' excluded · '+page.pending+' to review</span></div><div class="page-coding-track" role="progressbar" aria-label="Candidate boundaries reviewed" aria-valuemin="0" aria-valuemax="'+Math.max(1,page.total)+'" aria-valuenow="'+(page.done+page.rejected)+'"><i style="width:'+(page.total?100*(page.done+page.rejected)/page.total:0)+'%"></i></div><button type="button" data-manual-action="page-completion" '+(!page.complete&&!page.canComplete?'disabled':'')+'>'+ (page.complete?'Reopen page':'Confirm page complete')+'</button>'+(!page.complete&&!page.canComplete?'<small>Resolve every proposed boundary before confirming.</small>':'')+'</div>';
   const out=summary+'<p class="coding-overview-instructions">Select a clause below, or select text in the source to code it. Use Review all in order to revisit existing codes under codebook v0.9.</p><div class="coding-start-actions"><button type="button" class="manual-primary" data-manual-action="review-all" '+(rs.length?'':'disabled')+'>Review all in order</button><button type="button" data-manual-action="use" '+(candidate?'':'disabled')+'>Select text to code</button></div><p class="manual-status" role="status">'+esc(notice)+'</p>';
-  return out+(rs.length?'<h3>Clauses to review</h3><div class="manual-clause-list">'+rs.map((r,i)=>'<button type="button" data-manual-open="'+esc(r.clause_id)+'"><span><b>Clause '+(i+1)+' · </b>'+esc(r.clause_text)+'</span><small>'+esc(coded(r)?label('Process types',r.process_type):suggested(r)?'Suggested · uncoded':'Draft')+'</small></button>').join('')+'</div>':'');
+  return out+(rs.length?'<h3>Clauses to review</h3><div class="manual-clause-list">'+rs.map((r,i)=>'<button type="button" data-manual-open="'+esc(r.clause_id)+'"><span><b>Clause '+(i+1)+' · </b>'+esc(r.clause_text)+'</span><small>'+esc(coded(r)?label('Process types',r.process_type):proposed(r)?label('Process types',r.process_type)+' · Machine proposed':suggested(r)?'Suggested · uncoded':'Draft')+'</small></button>').join('')+'</div>':'');
  }
- if(!done.length)return '<p class="lm-empty">Not coded yet. Clause analysis will appear after researcher coding.</p>';
- let out='<div class="analysis-overview">';
+ if(!done.length)return '<p class="lm-empty">Not coded yet. Clause analysis will appear once annotations are available.</p>';
+ let out='<div class="analysis-overview">'+(done.some(proposed)?'<p class="analysis-provisional">'+esc(annotationLabel(done))+' · Provisional analysis</p>':'');
  for(const [k,title,s] of dimensions){
   const m=counts(done,k),keys=Object.keys(m).sort((a,b)=>m[b]-m[a]||label(s,a).localeCompare(label(s,b)));
   if(!keys.length)continue;
   out+='<section class="analysis-dimension"><h3>'+title+'</h3><div class="analysis-bars">'+keys.map(v=>'<button type="button" class="analysis-bar" data-manual-filter="'+esc(v)+'" data-manual-dimension="'+k+'" aria-pressed="'+(lens===k&&lensFilter===v)+'" aria-label="'+esc(label(s,v)+': '+m[v]+' of '+done.length+' coded clauses')+'"><span>'+esc(label(s,v))+'</span><b>'+m[v]+' / '+done.length+'</b><span class="analysis-track"><span style="width:'+100*m[v]/done.length+'%;background:'+hue(v)+'"></span></span></button>').join('')+'</div></section>';
  }
  const provenance=Object.entries(done.reduce((m,r)=>(m[r.coding_provenance]=(m[r.coding_provenance]||0)+1,m),{}));
- return out+'<footer class="analysis-footer"><p>Reviewed clauses only. Priorities and beneficiaries may have multiple codes per clause. Select a category to highlight its clauses.</p><p class="manual-provenance">'+provenance.map(([k,n])=>esc(label('Coding provenance',k))+': '+n).join(' · ')+'</p></footer></div>';
+ return out+'<footer class="analysis-footer"><p>Includes reviewed and populated machine-proposed annotations. Proposed codes are unverified. Priorities and beneficiaries may have multiple codes per clause. Select a category to highlight its clauses.</p><p class="manual-provenance">'+provenance.map(([k,n])=>esc(label('Coding provenance',k))+': '+n).join(' · ')+'</p></footer></div>';
 }
 function annotations(){const r=current();return r?(enabled?editor(r):readout(r)):overview();}
 function refresh(left=false){
@@ -693,7 +705,7 @@ const comparisonSort=new Map();
 let trendDimension='represented_beneficiary';
 const trendSelections=new Map();
 function comparisonData(){
- const years=regionYears(),regional=all().filter(r=>blockFor(r)?.region===state.region),rs=regional.filter(coded);
+ const years=regionYears(),regional=all().filter(r=>blockFor(r)?.region===state.region),rs=regional.filter(analyzable);
  const byYear=new Map(years.map(y=>[y,rs.filter(r=>blockFor(r)?.year===y)]));
  return {years,rs,byYear,reviewByYear:new Map(years.map(y=>[y,regional.filter(r=>blockFor(r)?.year===y)]))};
 }
@@ -717,7 +729,7 @@ const reviewTypes=[
 ];
 function reviewStack(rs){
  const m=Object.fromEntries(reviewTypes.map(([id])=>[id,0]));
- for(const r of rs){if(coded(r))m[r.coding_provenance]++;else if(eligible(r)&&!excluded(r)&&r.coding_provenance==='machine_proposed')m.machine_proposed++;}
+ for(const r of rs){if(coded(r))m[r.coding_provenance]++;else if(proposed(r))m.machine_proposed++;}
  const total=Object.values(m).reduce((a,b)=>a+b,0);
  if(!total)return '';
  const summary=reviewTypes.map(([id,label])=>label+': '+m[id]).join('; ');
@@ -728,7 +740,7 @@ function tables(){
  const cols='<colgroup><col class="lm-theme-column">'+years.map(()=>'<col class="lm-year-column">').join('')+'</colgroup>';
  const direction=id=>sort===id+':desc'?'descending':sort===id+':asc'||(id==='name'&&sort==='name')?'ascending':'none';
  const header=(id,label,enabled=true)=>!enabled?'<span class="comparison-year">'+label+'</span>':'<button type="button" class="comparison-header-sort" data-comparison-header="'+id+'" aria-label="'+esc('Sort groups by '+label+'. Current: '+direction(id)+'. Activate to cycle sort order.')+'">'+label+' <span aria-hidden="true">'+(direction(id)==='descending'?'↓':direction(id)==='ascending'?'↑':'↕')+'</span></button>';
- const head='<thead><tr><th scope="col" aria-sort="'+direction('name')+'">'+header('name','Category')+'</th>'+years.map(y=>'<th scope="col" aria-sort="'+direction(String(y))+'">'+header(String(y),String(y),!!byYear.get(y).length)+'<small class="comparison-sample">'+(byYear.get(y).length?byYear.get(y).length+' reviewed':'Not coded')+'</small>'+reviewStack(reviewByYear.get(y))+'</th>').join('')+'</tr></thead>';
+ const head='<thead><tr><th scope="col" aria-sort="'+direction('name')+'">'+header('name','Category')+'</th>'+years.map(y=>'<th scope="col" aria-sort="'+direction(String(y))+'">'+header(String(y),String(y),!!byYear.get(y).length)+'<small class="comparison-sample">'+esc(annotationLabel(byYear.get(y)))+'</small>'+reviewStack(reviewByYear.get(y))+'</th>').join('')+'</tr></thead>';
  let body='';
  for(const [k,title,section] of dimensions){
   const {group,annual}=comparisonGroup(model,k,section);
@@ -738,12 +750,12 @@ function tables(){
     const n=byYear.get(y).length;
     if(!n)return '<td class="comparison-missing"><span aria-label="Not coded">—</span></td>';
     const value=annual.get(y)[e.id]||0,pct=100*value/n;
-    return '<td class="comparison-value" title="'+esc(e.label+': '+value+' of '+n+' reviewed clauses ('+Math.round(pct)+'%)')+'"><div class="comparison-number"><b>'+Math.round(pct)+'%</b><span>'+value+' / '+n+'</span></div><div class="comparison-track" aria-hidden="true"><span style="width:'+pct+'%;background:'+hue(e.id)+'"></span></div></td>';
+    return '<td class="comparison-value" title="'+esc(e.label+': '+value+' of '+n+' annotated clauses ('+Math.round(pct)+'%); '+annotationLabel(byYear.get(y)))+'"><div class="comparison-number"><b>'+Math.round(pct)+'%</b><span>'+value+' / '+n+'</span></div><div class="comparison-track" aria-hidden="true"><span style="width:'+pct+'%;background:'+hue(e.id)+'"></span></div></td>';
    }).join('')+'</tr>').join('')+'</tbody>';
  }
- if(!body)body='<tbody><tr><td colspan="'+(years.length+1)+'" class="comparison-empty">Not coded yet. Reviewed clauses will appear here.</td></tr></tbody>';
+ if(!body)body='<tbody><tr><td colspan="'+(years.length+1)+'" class="comparison-empty">Not coded yet. Populated annotations will appear here.</td></tr></tbody>';
  const legend='<div class="review-legend"><b>Coding provenance</b>'+reviewTypes.map(([id,label,color])=>'<span><i style="background:'+color+'" aria-hidden="true"></i>'+esc(label)+'</span>').join('')+'</div>';
- return legend+'<div class="lm-table-scroll comparison-scroll" tabindex="0" role="region" aria-label="Language comparison, scroll to see all categories and years"><table class="lm-table lm-table--regional comparison-table" style="--comparison-min:'+Math.max(340,210+years.length*112)+'px"><caption class="comparison-sr">Counts and share of reviewed clauses by capture year</caption>'+cols+head+body+'</table></div><p class="comparison-note comparison-key comparison-footnote">Share of reviewed clauses · count / reviewed · bars use the same 0–100% scale. Categories may overlap. Percentages use reviewed clauses only; the provenance bar represents annotation origin.</p>';
+ return legend+'<div class="lm-table-scroll comparison-scroll" tabindex="0" role="region" aria-label="Language comparison, scroll to see all categories and years"><table class="lm-table lm-table--regional comparison-table" style="--comparison-min:'+Math.max(340,210+years.length*112)+'px"><caption class="comparison-sr">Counts and share of annotated clauses by capture year</caption>'+cols+head+body+'</table></div><p class="comparison-note comparison-key comparison-footnote">Share of annotated clauses · count / total · categories may overlap. Machine-proposed codes are unverified; provenance bars distinguish them from reviewed codes.</p>';
 }
 function trendGroup(model,k,section){
  const totals=counts(model.rs,k);
@@ -771,17 +783,18 @@ function trendSvg(model,w,h){
  for(const yr of [...new Set([min,max,...captures,...years.filter(yr=>yr%5===0)])]){
   if(labelled.every(other=>Math.abs(x(other)-x(yr))>=32))labelled.push(yr);
  }
- let svg='<svg class="trend-svg" viewBox="0 0 '+w+' '+h+'" role="group" aria-label="'+esc(title+' as a percentage of reviewed clauses by year. Focus or hover points and capture markers for details.')+'"><title>'+esc(title)+'</title>';
+ let svg='<svg class="trend-svg" viewBox="0 0 '+w+' '+h+'" role="group" aria-label="'+esc(title+' as a percentage of annotated clauses by year. Focus or hover points and capture markers for details.')+'"><title>'+esc(title)+'</title>';
  for(const p of [0,25,50,75,100])svg+='<path class="trend-grid" d="M'+left+' '+y(p)+'H'+right+'"/><text class="trend-axis" x="'+(left-9)+'" y="'+(y(p)+4)+'" text-anchor="end">'+p+'%</text>';
  years.forEach(yr=>{
   const xx=x(yr),captured=byYear.has(yr),n=byYear.get(yr)?.length||0;
-  const status=n?n+' reviewed':captured?'Not coded':'Not captured',kind=n?'reviewed':captured?'uncoded':'uncaptured';
+  const provisional=n&&byYear.get(yr).some(proposed);
+  const status=n?annotationLabel(byYear.get(yr)):captured?'Not coded':'Not captured',kind=provisional?'proposed':n?'reviewed':captured?'uncoded':'uncaptured';
   svg+='<path class="trend-tick'+(captured?' trend-tick-captured':'')+'" d="M'+xx+' '+bottom+'v'+(captured?5:3)+'"/>';
   if(labelled.includes(yr))svg+='<text class="trend-axis trend-year-label'+(captured?' trend-year-captured':'')+'" data-axis-year="'+yr+'" x="'+xx+'" y="'+(bottom+18)+'" text-anchor="middle">'+yr+'</text>';
   // Glyphs convey the three capture states without repeating text or
   // implying that missing observations are zero-valued data points.
   svg+='<g class="trend-sample" data-trend-status data-trend-year="'+yr+'" data-capture-status="'+kind+'" transform="translate('+xx+' '+statusY+')" tabindex="0" role="img" aria-label="'+esc(yr+': '+status)+'"><circle r="'+Math.min(9,Math.max(3,step/2))+'" fill="transparent"/>';
-  svg+=kind==='reviewed'?'<circle r="4" class="trend-status-reviewed"/>':kind==='uncoded'?'<circle r="3.8" class="trend-status-uncoded"/>':'<path d="M-2 0H2" class="trend-status-uncaptured"/>';
+  svg+=kind==='proposed'?'<rect x="-3.5" y="-3.5" width="7" height="7" class="trend-status-proposed"/>':kind==='reviewed'?'<circle r="4" class="trend-status-reviewed"/>':kind==='uncoded'?'<circle r="3.8" class="trend-status-uncoded"/>':'<path d="M-2 0H2" class="trend-status-uncaptured"/>';
   svg+='</g>';
  });
  const points=new Map();
@@ -794,11 +807,11 @@ function trendSvg(model,w,h){
   pts.forEach(p=>{
    const id=p.yr+'|'+p.pct;let point=points.get(id);
    if(!point){point={...p,color,labels:[]};points.set(id,point);}
-   point.labels.push(e.label+': '+p.count+'/'+p.n+' reviewed ('+Math.round(p.pct)+'%)');
+   point.labels.push(e.label+': '+p.count+'/'+p.n+(byYear.get(p.yr).some(proposed)?' annotated':' reviewed')+' ('+Math.round(p.pct)+'%)');
   });
  });
  for(const p of points.values()){
-  const detail=p.yr+'\n'+p.labels.join('\n');
+  const detail=p.yr+'\n'+p.labels.join('\n')+(byYear.get(p.yr).some(proposed)?'\n'+annotationLabel(byYear.get(p.yr))+' · unverified proposals':'');
   svg+='<circle class="trend-point" data-trend-point tabindex="0" role="img" aria-label="'+esc(detail)+'" cx="'+x(p.yr)+'" cy="'+y(p.pct)+'" r="4.5" fill="'+p.color+'" stroke="#f5f3e7" stroke-width="1.4"></circle>';
  }
  return svg+'</svg>';
@@ -808,9 +821,9 @@ function trends(model){
  const controls='<div class="trend-controls"><div class="trend-measures" role="group" aria-label="Trend measure">'+dimensions.map(([v,l,,short])=>'<button type="button" data-trend-dimension="'+esc(v)+'" aria-pressed="'+(v===k)+'" title="'+esc(l)+'">'+esc(short||l)+'</button>').join('')+'</div><div class="trend-series-controls"><button type="button" data-trend-select="all">All series</button><button type="button" data-trend-select="none">Clear</button></div></div>';
  if(!years.length)return controls+'<p class="lm-empty">No dated captures are available.</p>';
  const legend='<div class="trend-legend" role="group" aria-label="Visible series">'+group.map(e=>'<label><input type="checkbox" data-trend-series="'+esc(e.id)+'"'+(!hidden.has(e.id)?' checked':'')+'><i style="background:'+hue(e.id)+'" aria-hidden="true"></i><span>'+esc(e.label)+'</span></label>').join('')+(!group.length?'<p class="lm-empty">No categories coded for this measure yet.</p>':'')+'</div>';
- const empty=!observed.length?'No reviewed clauses for this region yet.':!series.length&&group.length?'Select series to display.':'';
- const statusKey='<div class="trend-status-key" aria-label="Capture status"><b>Capture status</b><span><i class="trend-key-reviewed" aria-hidden="true"></i>Coded</span><span><i class="trend-key-uncoded" aria-hidden="true"></i>Not coded</span><span><i class="trend-key-uncaptured" aria-hidden="true"></i>Not captured</span></div>';
- const note='<p class="comparison-note comparison-key comparison-footnote trend-footnote">Share of reviewed clauses. Dashed links span gaps in the evidence, not estimated values. Hover or focus a point for exact counts, or a capture marker for its status.</p>';
+ const empty=!observed.length?'No populated annotations for this region yet.':!series.length&&group.length?'Select series to display.':'';
+ const statusKey='<div class="trend-status-key" aria-label="Capture status"><b>Capture status</b><span><i class="trend-key-reviewed" aria-hidden="true"></i>Reviewed</span><span><i class="trend-key-proposed" aria-hidden="true"></i>Includes proposals</span><span><i class="trend-key-uncoded" aria-hidden="true"></i>Not coded</span><span><i class="trend-key-uncaptured" aria-hidden="true"></i>Not captured</span></div>';
+ const note='<p class="comparison-note comparison-key comparison-footnote trend-footnote">Share of annotated clauses. Machine-proposed codes are unverified. Dashed links span gaps, not estimated values. Hover or focus a point for exact counts.</p>';
  return controls+'<div class="trend-layout">'+legend+'<div class="trend-plot" role="region" aria-label="Trend chart">'+trendSvg(model,1000,340)+(empty?'<p class="trend-empty">'+esc(empty)+'</p>':'')+'</div>'+statusKey+'</div>'+note;
 }
 let trendObserver=null;
@@ -848,7 +861,7 @@ function showTrendPoint(point){
  tip.replaceChildren(title);
  if(status){const line=document.createElement('div');line.textContent=status[2];tip.append(line);}
  else for(const text of lines){
-  const row=document.createElement('div'),match=text.match(/^(.*): (\d+\/\d+ reviewed \(\d+%\))$/);
+  const row=document.createElement('div'),match=text.match(/^(.*): (\d+\/\d+ (?:reviewed|annotated) \(\d+%\))$/);
   row.className='trend-tooltip-row';
   if(match){const label=document.createElement('span'),value=document.createElement('span');label.textContent=match[1];value.className='trend-tooltip-value';value.textContent=match[2];row.append(label,value);}
   else row.textContent=text;
