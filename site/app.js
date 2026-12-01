@@ -153,7 +153,33 @@ function governanceSample(g,region,year){
  const counts=palette.map(([label,color])=>({label,color,count:verified.filter(r=>sectorFor(r)===label).length}));
  return {snapshot,source,unavailable,entries,verified,counts,sectorFor};
 }
-window.AtlasParse={parseLanguage,parseGovernance,governanceSample,governanceRegionYears};
+// One composition model serves the chart, observation details and tests.
+// X positions refer to paired About-page sample years, not board tenure.
+function governanceComposition(g,region,measure='share'){
+ const years=governanceRegionYears(g,region);
+ const samples=years.map(year=>{
+  const sample=governanceSample(g,region,year),n=sample.verified.length;
+  const coverage=sample.snapshot?.coverage_status||'Unpaired observation';
+  const warning=sample.unavailable||!n?'Unavailable':/conflict/i.test(coverage)?'Conflicting sources':/partial|incomplete/i.test(coverage)?'Partial list':!sample.snapshot?'Unpaired observation':'';
+  return {year,n,available:!sample.unavailable&&n>0,coverage,warning,snapshot:sample.snapshot,counts:sample.counts};
+ });
+ const palette=g?.legacySectors?LEGACY_GOVERNANCE_SECTORS:GOVERNANCE_SECTORS;
+ const categories=palette.filter(([label])=>samples.some(s=>s.available&&s.counts.some(c=>c.label===label&&c.count>0))).map(([label,color])=>({label,color}));
+ const max=measure==='count'?Math.max(4,Math.ceil(Math.max(0,...samples.map(s=>s.n))/4)*4):100;
+ const first=years[0],last=years.at(-1);
+ for(const s of samples){
+  s.x=first===last?500:40+920*(s.year-first)/(last-first);
+  let lower=0;
+  s.bands=s.available?categories.map(c=>{
+   const count=s.counts.find(r=>r.label===c.label)?.count||0,share=100*count/s.n,upper=lower+(measure==='count'?count:share);
+   const band={...c,count,share,lower,upper};
+   lower=upper;return band;
+  }):[];
+ }
+ const spans=samples.slice(1).flatMap((b,i)=>samples[i].available&&b.available?[{a:samples[i],b}]:[]);
+ return {samples,categories,spans,max,measure};
+}
+window.AtlasParse={parseLanguage,parseGovernance,governanceSample,governanceRegionYears,governanceComposition};
 function activeData(){return state.route==='governance'?state.governance:state.language}
 function years(){return activeData()?.years||[]}
 function regionYears(){let list=[];if(state.route==='governance'){return governanceRegionYears(state.governance,state.region)}else list=(state.language?.docs||[]).filter(d=>d.region===state.region).map(d=>d.year);return [...new Set(list.filter(Number.isFinite))].sort((a,b)=>a-b)}

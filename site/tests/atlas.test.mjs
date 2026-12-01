@@ -81,3 +81,38 @@ test('paired governance observations use snapshot source IDs and preserve gaps a
  assert.equal(governanceSample(g,'northern',2006).verified.length,8);
  assert.equal(governanceSample(g,'cariboo',2026).verified.length,7);
 });
+
+test('governance composition uses selected observations, chronological spacing and no fabricated gap values',()=>{
+ const b=fs.readFileSync(new URL('../data/governance.xlsx',import.meta.url));
+ const g=parseGovernance(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'governance.xlsx');
+ const {governanceComposition,governanceSample,governanceRegionYears}=ctx.window.AtlasParse;
+ for(const region of ['island','thompson','kootenay','northern','cariboo']){
+  for(const measure of ['share','count']){
+   const model=governanceComposition(g,region,measure),{samples,categories,spans,max}=model;
+   assert.deepEqual(Array.from(samples,s=>s.year),Array.from(governanceRegionYears(g,region)));
+   assert.ok(categories.every(c=>samples.some(s=>s.counts.some(r=>r.label===c.label&&r.count>0))));
+   for(const s of samples){
+    const roster=governanceSample(g,region,s.year);
+    assert.equal(s.n,roster.verified.length);
+    if(!s.available){assert.equal(s.bands.length,0);continue;}
+    assert.equal(s.bands.reduce((n,b)=>n+b.count,0),s.n);
+    assert.ok(Math.abs(s.bands.at(-1).upper-(measure==='share'?100:s.n))<1e-8);
+    assert.ok(s.bands.every(b=>b.count===roster.counts.find(c=>c.label===b.label).count));
+    assert.ok(s.bands.at(-1).upper<=max+1e-8);
+   }
+   for(const span of spans){
+    assert.ok(span.a.available&&span.b.available);
+    assert.equal(samples.indexOf(span.b)-samples.indexOf(span.a),1);
+   }
+   if(samples.length>1)assert.ok(samples.every(s=>Math.abs(s.x-(40+920*(s.year-samples[0].year)/(samples.at(-1).year-samples[0].year)))<1e-8));
+  }
+ }
+ const island=governanceComposition(g,'island','share');
+ assert.equal(island.samples.find(s=>s.year===2002).n,28);
+ assert.equal(island.samples.find(s=>s.year===2026).n,7);
+ assert.equal(island.samples.find(s=>s.year===2026).warning,'Conflicting sources');
+ assert.equal(island.samples.find(s=>s.year===2002).bands.find(b=>b.label==='Tourism services').count,7);
+ const north=governanceComposition(g,'northern','count');
+ assert.equal(north.samples.find(s=>s.year===2022).available,false);
+ assert.ok(north.spans.every(s=>s.a.year!==2022&&s.b.year!==2022));
+});

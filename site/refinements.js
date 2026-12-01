@@ -135,11 +135,110 @@
       '<p>Imports stay in this browser. Only selected documented lists contribute to composition. Affiliation categories are machine-proposed.</p></div></details>';
   };
 
+  let governanceView='rosters',governanceMeasure='share',governanceChartModel=null;
+  function govDisclosure(g){
+    return '<p class="gov-disclosure">Governance records and affiliation classifications were compiled by Codex with support from ChatGPT and have not been fully verified by the researcher. '+(g.legacySectors?'Imported workbook uses earlier categories. Restore the GitHub workbook for revised coding.':'Categories adapt IRTS 2008 / ISIC Rev. 4.')+' Published lists may be incomplete or conflicting; affiliations do not establish represented interests.</p>';
+  }
+  function govViewSwitch(){
+    return '<div class="lm-view-switch gov-view-switch" role="group" aria-label="Governance display">'+[['rosters','Rosters'],['composition','Composition']].map(([id,label])=>'<button type="button" data-gov-view="'+id+'" aria-pressed="'+(governanceView===id)+'">'+label+'</button>').join('')+'</div>';
+  }
+  function govObservationDetail(model,year){
+    const s=model.samples.find(r=>r.year===year);
+    if(!s)return '<p class="gov-empty">No sampled years are available for this region.</p>';
+    const date=s.snapshot?.board_observation_date;
+    const heading='<div class="gov-area-detail-heading"><strong>'+s.year+' · '+(s.available?s.n+' listed':'Unavailable')+'</strong>'+(date?'<span>Board observation: '+esc(date)+'</span>':'')+(s.warning&&s.warning!=='Unavailable'?'<span class="gov-coverage">'+esc(s.warning)+'</span>':'')+'<button type="button" class="panel-action" data-gov-open-roster="'+s.year+'">Open roster ↗</button></div>';
+    if(!s.available)return heading+'<p class="gov-area-no-data">No qualifying board roster was recovered for this sample.</p>';
+    return heading+'<div class="gov-area-values">'+s.bands.map(b=>'<span data-gov-detail-category="'+esc(b.label)+'" data-count="'+b.count+'"><i style="background:'+b.color+'" aria-hidden="true"></i>'+esc(b.label)+' <b>'+b.count+'/'+s.n+' ('+Math.round(b.share)+'%)</b></span>').join('')+'</div>';
+  }
+  function govAreaChart(g,org){
+    const model=governanceComposition(g,state.region,governanceMeasure);
+    governanceChartModel=model;
+    if(!model.samples.some(s=>s.year===state.year))state.year=model.samples[0]?.year??null;
+    const {samples,categories,spans,max,measure}=model;
+    const fmt=n=>Number(n.toFixed(4)),y=v=>fmt(400*(1-v/max));
+    const tickValues=Array.from({length:5},(_,i)=>max*i/4);
+    const title=esc(org+' · Affiliation composition');
+    let svg='<svg class="gov-area-svg" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true">';
+    for(const tick of tickValues)svg+='<line class="gov-area-grid" x1="0" x2="1000" y1="'+y(tick)+'" y2="'+y(tick)+'" vector-effect="non-scaling-stroke"/>';
+    for(const {a,b} of spans){
+      a.bands.forEach((lo,i)=>{
+        const hi=b.bands[i];
+        if(!lo.count&&!hi.count)return;
+        svg+='<path class="gov-area-interpolated" data-gov-span="'+a.year+'-'+b.year+'" fill="'+lo.color+'" d="M'+fmt(a.x)+' '+y(lo.lower)+' L'+fmt(a.x)+' '+y(lo.upper)+' L'+fmt(b.x)+' '+y(hi.upper)+' L'+fmt(b.x)+' '+y(hi.lower)+' Z"/>';
+      });
+    }
+    samples.forEach((s,i)=>{
+      const x=fmt(s.x),active=s.year===state.year;
+      svg+='<g class="gov-area-marker" data-gov-mark="'+s.year+'" data-gov-active="'+active+'" data-available="'+s.available+'"><line x1="'+x+'" x2="'+x+'" y1="0" y2="400" class="gov-area-observation-line" vector-effect="non-scaling-stroke"/>';
+      if(s.available){
+        s.bands.forEach(b=>{
+          if(!b.count)return;
+          svg+='<rect data-gov-segment="'+esc(b.label)+'" data-count="'+b.count+'" fill="'+b.color+'" x="'+fmt(s.x-5)+'" width="10" y="'+y(b.upper)+'" height="'+fmt(y(b.lower)-y(b.upper))+'"/>';
+        });
+      }else svg+='<path class="gov-area-gap" d="M'+(x-5)+' 195L'+(x+5)+' 205M'+(x-5)+' 205L'+(x+5)+' 195" vector-effect="non-scaling-stroke"/>';
+      const distances=[i?s.x-samples[i-1].x:1000,i<samples.length-1?samples[i+1].x-s.x:1000];
+      const hit=Math.min(34,Math.min(...distances)*.9);
+      svg+='<rect data-gov-plot-year="'+s.year+'" x="'+fmt(s.x-hit/2)+'" y="0" width="'+fmt(hit)+'" height="400" fill="transparent"/><title>'+s.year+' · '+(s.available?s.n+' listed':'Unavailable')+'</title></g>';
+    });
+    svg+='</svg>';
+    // Label actual sample years in chronological positions, omitting inner
+    // labels if they collide; the native sample controls retain every year.
+    const labelled=[];
+    if(samples.length)for(const s of [samples[0],samples.at(-1),...samples]){
+      if(labelled.every(a=>Math.abs(a.x-s.x)>=64))labelled.push(s);
+    }
+    const axis=labelled.map(s=>'<span class="gov-area-year-label'+(s===samples[0]||s===samples.at(-1)?' gov-axis-end':'')+'" style="left:'+s.x/10+'%">'+s.year+'</span>').join('');
+    const legend=categories.map(c=>'<span><i style="background:'+c.color+'" aria-hidden="true"></i>'+esc(c.label)+'</span>').join('');
+    const years=samples.map(s=>'<button type="button" data-gov-sample="'+s.year+'" data-available="'+s.available+'" aria-pressed="'+(s.year===state.year)+'" aria-label="'+s.year+' · '+(s.available?s.n+' listed':'Unavailable')+(s.warning&&s.warning!=='Unavailable'?' · '+esc(s.warning):'')+'">'+s.year+(!s.available?' <small>no roster</small>':s.warning?' <small>*</small>':'')+'</button>').join('');
+    const plot=samples.some(s=>s.available)?'<div class="gov-area-chart" aria-label="Stacked composition by sampled year"><div class="gov-area-y-axis" aria-hidden="true">'+tickValues.map(t=>'<span style="top:'+100*(1-t/max)+'%">'+t+(measure==='share'?'%':'')+'</span>').join('')+'</div><div class="gov-area-plot">'+svg+'</div><div class="gov-area-x-axis" aria-hidden="true">'+axis+'</div></div>':'<p class="gov-area-no-data">No documented roster compositions are available for this region.</p>';
+    return '<div class="governance-layout gov-area-layout">'+
+      '<section class="gov-area-panel" aria-label="Governance composition over time"><div class="gov-area-header"><div><h2>'+title+'</h2><span>'+ (measure==='share'?'Share of listed board members':'Number of listed board members')+'</span></div><div class="trend-measures gov-area-measures" role="group" aria-label="Composition measure">'+[['share','Share'],['count','Count']].map(([id,label])=>'<button type="button" data-gov-measure="'+id+'" aria-pressed="'+(measure===id)+'">'+label+'</button>').join('')+'</div></div>'+
+      '<div class="gov-area-legend" aria-label="Affiliation categories">'+legend+'</div>'+plot+
+      '<div class="gov-area-samples" role="group" aria-label="Select a sampled year"><span>Samples</span>'+years+'</div>'+
+      '<div class="gov-area-detail" aria-live="polite" data-detail-year="'+esc(state.year??'')+'">'+govObservationDetail(model,state.year)+'</div></section>'+
+      '<div class="board-footnote gov-footer"><p class="gov-area-note">Solid stacks show reported observations. Muted bands interpolate between available samples; gaps indicate unavailable rosters. * Qualified or conflicting source list.</p><div class="gov-footer-links"><button type="button" class="panel-action" data-open-sources>Source register ↗</button></div>'+govDisclosure(g)+'</div></div>';
+  }
+  function selectGovSample(year){
+    if(state.route!=='governance'||governanceView!=='composition'||!governanceChartModel?.samples.some(s=>s.year===year))return;
+    const detail=document.querySelector('.gov-area-detail');
+    if(!detail||detail.dataset.detailYear===String(year))return;
+    state.year=year;
+    detail.dataset.detailYear=String(year);detail.innerHTML=govObservationDetail(governanceChartModel,year);
+    document.querySelectorAll('[data-gov-sample]').forEach(n=>n.setAttribute('aria-pressed',String(Number(n.dataset.govSample)===year)));
+    document.querySelectorAll('[data-gov-mark]').forEach(n=>n.setAttribute('data-gov-active',String(Number(n.dataset.govMark)===year)));
+  }
+  document.addEventListener('pointerover',e=>{
+    if(e.pointerType==='touch')return;
+    const mark=e.target.closest?.('[data-gov-plot-year],[data-gov-sample]');
+    if(mark)selectGovSample(Number(mark.dataset.govPlotYear??mark.dataset.govSample));
+  });
+  document.addEventListener('focusin',e=>{
+    const b=e.target.closest?.('[data-gov-sample]');if(b)selectGovSample(Number(b.dataset.govSample));
+  });
+  document.addEventListener('click',async e=>{
+    if(state.route!=='governance')return;
+    const b=e.target.closest?.('[data-gov-view],[data-gov-measure],[data-gov-sample],[data-gov-plot-year],[data-gov-open-roster]');
+    if(!b)return;
+    e.preventDefault();e.stopPropagation();
+    if(b.hasAttribute('data-gov-sample')||b.hasAttribute('data-gov-plot-year')){selectGovSample(Number(b.dataset.govSample??b.dataset.govPlotYear));return;}
+    const view=b.dataset.govView,measure=b.dataset.govMeasure,roster=b.dataset.govOpenRoster;
+    if(view)governanceView=view;
+    if(measure)governanceMeasure=measure;
+    if(roster){state.year=Number(roster);governanceView='rosters';}
+    const focus=measure?'[data-gov-measure="'+measure+'"]':'[data-gov-view="'+governanceView+'"]';
+    await render();document.querySelector(focus)?.focus({preventScroll:true});
+  },true);
+
   governance=function governanceWithCompactWorkbookControl(){
     chooseYear(true);
     const g=state.governance;
     if(!g)return '<div class="governance-reading-heading"><h1 class="page-title">The governance of a destination</h1><p>Loading governance records…</p></div>';
     const org=R.find(x=>x[0]===state.region)?.[1]||'Regional organization';
+    const top='<div class="corner-meta">THOMPSON RIVERS UNIVERSITY | CMNS 3500 | FALL 2026</div>'+
+      '<header class="governance-reading-heading"><div><h1 class="page-title">The governance of a destination</h1>'+
+      '<p class="page-subtitle">Exploratory board research paired with About-page captures</p></div>'+
+      readingSourceTools('governance')+'</header>'+tabs()+govViewSwitch();
+    if(governanceView==='composition')return top+govAreaChart(g,org);
     const {snapshot,source,unavailable,verified,counts,sectorFor}=governanceSample(g,state.region,state.year);
     const n=verified.length,coverage=snapshot?snapshot.coverage_status:g.snapshots?'No sampled period':'Legacy register — unpaired';
     const warning=unavailable||!n?'Unavailable':/conflict/i.test(coverage)?'Conflicting sources':/partial|incomplete/i.test(coverage)?'Partial list':!snapshot?'Unpaired observation':'';
@@ -150,15 +249,12 @@
       return '<article class="gov-member" data-record-id="'+esc(r.record_id)+'"><div><b>'+esc(r.member_name||'Name unavailable')+'</b><span class="gov-role">'+esc(r.role||'Role not stated')+'</span></div><div><span>'+esc(r.affiliation||'Affiliation not stated')+'</span><span class="gov-member-sector"><i style="background:'+color+'"></i>'+esc(sector)+'</span></div></article>';
     }).join(''):'<p class="gov-empty">'+(unavailable?'No board list recovered for this sample.':'No eligible board records in the selected observation.')+'</p>';
     const summary=n?'<div class="gov-composition-list">'+counts.map(c=>'<div class="gov-sector-row" data-sector="'+esc(c.label)+'" data-count="'+c.count+'"><div class="gov-sector-label"><span><i style="background:'+c.color+'"></i>'+esc(c.label)+'</span><b>'+c.count+' / '+n+'</b></div><div class="gov-sector-track"><span style="width:'+(100*c.count/n)+'%;background:'+c.color+'"></span></div></div>').join('')+'</div>':'<p class="gov-empty">Composition unavailable. Missing evidence is not a zero-member board.</p>';
-    return '<div class="corner-meta">THOMPSON RIVERS UNIVERSITY | CMNS 3500 | FALL 2026</div>'+
-      '<header class="governance-reading-heading"><div><h1 class="page-title">The governance of a destination</h1>'+
-      '<p class="page-subtitle">Exploratory board research paired with About-page captures</p></div>'+
-      readingSourceTools('governance')+'</header>'+tabs()+
+    return top+
       '<div class="selected-region"><span>'+esc(org)+'</span><span class="selected-period">'+esc(state.year||'NO DATE')+' / SAMPLED PERIOD</span></div>'+timeline()+
       '<div class="governance-layout gov-snapshot-layout" data-governance-sample="'+esc(state.region+'|'+state.year)+'" data-coverage="'+esc(coverage)+'">'+
       '<div class="gov-snapshot-columns"><section class="gov-roster-panel"><header class="gov-roster-heading"><h3>Reported board members'+(n?'<span>'+n+' listed</span>':'')+'</h3>'+dates+'</header><div class="board-roster gov-roster-scroll" tabindex="0" aria-label="Reported board members">'+roster+'</div></section>'+
       '<section class="gov-composition-panel"><h3>Affiliation composition</h3><div class="gov-composition-scroll">'+summary+'</div></section></div>'+
-      '<div class="board-footnote gov-footer"><div class="gov-footer-links">'+(source?sourceLink(source,snapshot&&unavailable?'About-page evidence':'View original source'):'')+' <button type="button" class="panel-action" data-open-sources>Source register ↗</button></div><p class="gov-disclosure">Governance records and affiliation classifications were compiled by Codex with support from ChatGPT and have not been fully verified by the researcher. '+(g.legacySectors?'Imported workbook uses earlier categories. Restore the GitHub workbook for revised coding.':'Categories adapt IRTS 2008 / ISIC Rev. 4.')+' Published lists may be incomplete or conflicting; affiliations do not establish represented interests.</p></div></div>';
+      '<div class="board-footnote gov-footer"><div class="gov-footer-links">'+(source?sourceLink(source,snapshot&&unavailable?'About-page evidence':'View original source'):'')+' <button type="button" class="panel-action" data-open-sources>Source register ↗</button></div>'+govDisclosure(g)+'</div></div>';
   };
 
   readingFooter=function readingFooterSourceOnly(rows,source,reviewMode){
