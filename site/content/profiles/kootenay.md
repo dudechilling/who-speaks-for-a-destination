@@ -14,7 +14,3 @@ Kootenay Rockies Tourism's evolution reflects a broadening of institutional resp
 - [Kootenay Rockies Tourism — archived About page (August 19, 2004)](https://web.archive.org/web/20040819051825/http://www.kootenayrockies.com/members/infocentre/ourorg/aboutus.html)
 - [Kootenay Rockies Tourism — archived About page (May 13, 2009)](https://web.archive.org/web/20090513090422/http://www.krtourism.ca/aboutus/)
 - [Kootenay Rockies Tourism — Company Profile](https://www.krtourism.ca/company-profile/)
-
-[Visit the current Kootenay Rockies Tourism website](https://www.krtourism.ca/)
-
-[Visit the current Kootenay Rockies Tourism website](https://www.krtourism.ca/)
